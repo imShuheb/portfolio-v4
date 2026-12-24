@@ -1,0 +1,423 @@
+---
+// The end of every page: contact, links, and the name across the full width. Snow
+// falls and settles on the letters, and the pointer brushes it off.
+import { site } from "../data/site";
+
+const groups = [
+  {
+    name: "Pages",
+    links: [
+      { label: "Home", href: "/" },
+      { label: "SkillDeck", href: "/work/skilldeck" },
+      { label: "Projects", href: "/projects" },
+      { label: "About", href: "/about" },
+    ],
+  },
+  {
+    name: "Elsewhere",
+    links: [
+      { label: "GitHub", href: site.github },
+      { label: "LinkedIn", href: site.linkedin },
+      { label: "Résumé", href: site.resume },
+    ],
+  },
+  { name: "Earlier versions", links: site.previous.map((v) => ({ label: `Portfolio ${v.label}`, href: v.href })) },
+];
+---
+
+<footer class="site-footer" id="contact">
+  <div class="top">
+    <div>
+      <h2>Have a role or a project in mind?</h2>
+      <p>I'm open to full stack and backend roles. Email is the fastest way to reach me.</p>
+      <a class="btn btn-primary" href={`mailto:${site.email}`}>{site.email}</a>
+    </div>
+    <div class="groups">
+      {
+        groups.map((g) => (
+          <nav aria-label={g.name}>
+            <h3>{g.name}</h3>
+            <ul>
+              {g.links.map((l) => (
+                <li>
+                  <a href={l.href}>{l.label}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))
+      }
+    </div>
+  </div>
+  <p class="end">
+    <span>© {new Date().getFullYear()} {site.name}, {site.location}</span>
+    <a href="#top">Back to top</a>
+  </p>
+  <p class="name" aria-hidden="true" translate="no">
+    {site.name.split(" ").map((word) => <span>{word}<i /></span>)}
+  </p>
+  <canvas aria-hidden="true"></canvas>
+</footer>
+
+<script>
+  const root = document.documentElement;
+  const footer = document.querySelector<HTMLElement>(".site-footer")!;
+  const name = footer.querySelector<HTMLElement>(".name")!;
+  const canvas = footer.querySelector("canvas")!;
+  const c = canvas.getContext("2d")!;
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const STEP = 2; // width of one column of snow, in CSS pixels
+  const FINE = 2; // the letters are read at twice their size, for smooth edges
+
+  let w = 0, h = 0, raf = 0, last = 0, visible = false;
+  /** The upper edge of one line of letters, column by column. */
+  interface Ledge {
+    top: Float32Array; // where the letters start; 0 where there is none
+    cap: Float32Array; // how deep snow can lie: less on slopes and at the edges
+    snow: Float32Array;
+  }
+  let ledges: Ledge[] = [];
+  const pointer = { x: -999, y: -999, vx: 0 };
+  type Flake = { x: number; y: number; r: number; v: number; phase: number };
+  type Puff = { x: number; y: number; vx: number; vy: number; r: number; life: number };
+  let flakes: Flake[] = [];
+  let puffs: Puff[] = [];
+
+  function ledge(style: CSSStyleDeclaration, size: number, baseline: number, words: { text: string; x: number }[]): Ledge {
+    const mask = document.createElement("canvas");
+    mask.width = Math.ceil(w * FINE);
+    mask.height = Math.ceil(h * FINE);
+    const m = mask.getContext("2d", { willReadFrequently: true })!;
+    m.scale(FINE, FINE);
+    m.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
+    m.letterSpacing = style.letterSpacing;
+    for (const { text, x } of words) m.fillText(text, x, baseline);
+    const pixels = m.getImageData(0, 0, mask.width, mask.height).data;
+    const n = Math.floor(w / STEP);
+    const top = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      for (let y = Math.max(0, Math.floor((baseline - size) * FINE)); y < mask.height; y++) {
+        if (pixels[(y * mask.width + i * STEP * FINE) * 4 + 3] > 120) {
+          top[i] = y / FINE;
+          break;
+        }
+      }
+    }
+    const raw = top.map((t, i) => {
+      if (!t) return 0;
+      const a = top[i - 2] || t, b = top[i + 2] || t;
+      return Math.max(3, size * 0.075) * Math.max(0, 1 - Math.abs(b - a) / (STEP * 4) / 1.5);
+    });
+    // Soften the limits so drifts have rounded shoulders.
+    const reach = Math.max(1, Math.round(size / 38));
+    const cap = raw.map((v, i) => {
+      let sum = 0;
+      for (let k = -reach; k <= reach; k++) sum += raw[i + k] ?? 0;
+      return Math.min(sum / (reach * 2 + 1), v * 1.6);
+    });
+    return { top, cap, snow: cap.map((v) => v * 0.3) };
+  }
+
+  function measure() {
+    const ratio = Math.min(devicePixelRatio, 2);
+    const box = canvas.getBoundingClientRect();
+    if (box.width === w && box.height === h) return;
+    w = box.width;
+    h = box.height;
+    canvas.width = Math.round(w * ratio);
+    canvas.height = Math.round(h * ratio);
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+    // Draw the name exactly where the page shows it, and read the letters' upper edges.
+    const style = getComputedStyle(name);
+    const size = parseFloat(style.fontSize);
+    const lines = new Map<number, { text: string; x: number }[]>();
+    for (const word of name.querySelectorAll("span")) {
+      const baseline = Math.round(word.querySelector("i")!.getBoundingClientRect().bottom - box.top);
+      const x = word.getBoundingClientRect().left - box.left;
+      lines.set(baseline, [...(lines.get(baseline) ?? []), { text: word.textContent!.trim(), x }]);
+    }
+    ledges = [...lines].map(([baseline, words]) => ledge(style, size, baseline, words));
+    flakes = Array.from({ length: Math.round(Math.min(110, w / 11)) }, () => drop(Math.random() * h));
+  }
+  // One soft flake, stamped at every size.
+  const stamp = document.createElement("canvas");
+  stamp.width = stamp.height = 64;
+  const ink = stamp.getContext("2d")!;
+  const glow = ink.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (let i = 0; i <= 8; i++) glow.addColorStop(i / 8, `rgb(246 249 255 / ${Math.exp(-((i / 8) ** 2) * 4) * (1 - (i / 8) ** 4)})`);
+  ink.fillStyle = glow;
+  ink.fillRect(0, 0, 64, 64);
+  const drop = (y: number): Flake => ({
+    x: Math.random() * w, y, r: 1.2 + Math.random() ** 2 * 3.4, v: 38 + Math.random() * 46, phase: Math.random() * 6.3,
+  });
+
+  function settle({ top, cap, snow }: Ledge, x: number, r: number) {
+    const at = Math.round(x / STEP);
+    for (let k = -8; k <= 8; k++) {
+      const i = at + k;
+      if (top[i]) snow[i] = Math.min(cap[i], snow[i] + r * 0.75 * Math.exp((-k * k) / 18));
+    }
+  }
+  /** The pointer sweeps snow off the letters it passes. */
+  function brush({ top, snow }: Ledge) {
+    if (pointer.y < 0) return;
+    const from = Math.max(0, Math.floor((pointer.x - 46) / STEP));
+    const to = Math.min(top.length - 1, Math.ceil((pointer.x + 46) / STEP));
+    for (let i = from; i <= to; i++) {
+      if (!top[i] || snow[i] < 0.6 || Math.abs(pointer.y - top[i]) > 90) continue;
+      const lost = snow[i] * 0.35;
+      snow[i] -= lost;
+      if (Math.random() < lost * 0.22 && puffs.length < 260) {
+        puffs.push({
+          x: i * STEP, y: top[i] - snow[i], r: 0.8 + Math.random() * 2, life: 1,
+          vx: pointer.vx * 5 + (Math.random() - 0.5) * 90, vy: -40 - Math.random() * 120,
+        });
+      }
+    }
+  }
+
+  /** Snow on the letters: one shape for each unbroken stretch. */
+  function drawLedge({ top, snow }: Ledge) {
+    for (let i = 0; i < top.length; i++) {
+      if (!top[i] || snow[i] < 0.5) continue;
+      const start = i;
+      c.beginPath();
+      c.moveTo(i * STEP, top[i] + 1.5);
+      // A break in the letter's edge ends the drift.
+      while (i < top.length && top[i] && snow[i] >= 0.5 && (i === start || Math.abs(top[i] - top[i - 1]) < 14)) {
+        c.lineTo(i * STEP, top[i] - snow[i]);
+        i++;
+      }
+      for (let k = i - 1; k >= start; k--) c.lineTo(k * STEP, top[k] + 1.5);
+      c.fill();
+    }
+  }
+  function draw() {
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = "#f6f9ff";
+    for (const l of ledges) drawLedge(l);
+    for (const f of flakes) {
+      // Larger flakes are nearer, softer and fainter.
+      c.globalAlpha = Math.max(0, Math.min(1.05 - f.r * 0.16, f.y / 90));
+      c.drawImage(stamp, f.x - f.r * 2.2, f.y - f.r * 2.4, f.r * 4.4, f.r * 4.8);
+    }
+    for (const p of puffs) {
+      c.globalAlpha = p.life;
+      c.beginPath();
+      c.arc(p.x, p.y, p.r, 0, 6.3);
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  function frame(now: number) {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    ledges.forEach(brush);
+    pointer.vx *= 0.9;
+    for (const f of flakes) {
+      const before = f.y;
+      f.y += f.v * dt;
+      f.x += Math.sin(now / 1400 + f.phase) * 12 * dt;
+      const i = Math.round(f.x / STEP);
+      const under = ledges.find(({ top, cap, snow }) => {
+        const surface = top[i] - snow[i];
+        return top[i] && cap[i] > 1 && before <= surface && f.y >= surface;
+      });
+      if (under) settle(under, f.x, f.r);
+      if (under || f.y > h) Object.assign(f, drop(-6));
+    }
+    for (const p of puffs) {
+      p.vy += 260 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt * 0.9;
+    }
+    puffs = puffs.filter((p) => p.life > 0);
+    draw();
+  }
+  function run() {
+    cancelAnimationFrame(raf);
+    if (!visible || !w) return;
+    if (root.dataset.snow === "off") return c.clearRect(0, 0, w, h);
+    if (still.matches) {
+      // No movement: just a settled layer.
+      flakes = [];
+      for (const l of ledges) l.snow = l.cap.map((v) => v * 0.7);
+      return draw();
+    }
+    if (document.hidden) return;
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+
+  const font = getComputedStyle(name);
+  document.fonts.load(`${font.fontWeight} 100px ${font.fontFamily}`, name.textContent!).then(() => {
+    new ResizeObserver(() => {
+      measure();
+      run();
+    }).observe(canvas);
+    new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      run();
+    }).observe(canvas);
+  });
+  addEventListener("snowchange", run);
+  still.addEventListener("change", run);
+  document.addEventListener("visibilitychange", run);
+  footer.addEventListener("pointermove", (e) => {
+    const box = canvas.getBoundingClientRect();
+    const x = e.clientX - box.left;
+    pointer.vx = pointer.x < 0 ? 0 : x - pointer.x;
+    pointer.x = x;
+    pointer.y = e.clientY - box.top;
+  }, { passive: true });
+  footer.addEventListener("pointerleave", () => (pointer.x = pointer.y = -999));
+</script>
+
+<style>
+  .site-footer {
+    /* Always night, like the opening, so the page ends where it began. */
+    --ink: #f4f7ff;
+    --muted: #a9b9dc;
+    --accent: #ffb066;
+    --accent-hover: #ffc48c;
+    --accent-ink: #1d1206;
+    --side: max(24px, (100cqw - 1600px) / 2);
+    container-type: inline-size;
+    position: relative;
+    overflow: hidden;
+    padding-top: clamp(72px, 9vw, 136px);
+    background: radial-gradient(90% 70% at 72% 100%, #1b3a80, transparent), #0a1430;
+    color: var(--ink);
+  }
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: var(--s7) clamp(40px, 7vw, 120px);
+    padding-inline: var(--side);
+  }
+  h2 {
+    max-width: 13ch;
+    font-size: clamp(2.5rem, 4.6vw, 4.25rem);
+    line-height: 1;
+    letter-spacing: -0.035em;
+  }
+  .top p {
+    margin-block: var(--s5) var(--s6);
+    max-width: 27rem;
+    color: var(--muted);
+    font-size: 1.125rem;
+    line-height: 1.55;
+  }
+  .groups {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: var(--s6) var(--s5);
+    padding-top: var(--s2);
+  }
+  h3 {
+    color: var(--muted);
+    font-size: 0.9375rem;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  .groups ul {
+    margin-top: var(--s3);
+  }
+  .groups a,
+  .end a {
+    display: inline-block;
+    padding-block: 5px;
+    color: var(--ink);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: rgb(169 185 220 / 0.4);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 5px;
+    transition: text-decoration-color 150ms, color 150ms;
+  }
+  .groups a:hover,
+  .end a:hover {
+    color: var(--accent);
+    text-decoration-color: currentColor;
+  }
+  .end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s2) var(--s5);
+    margin-top: clamp(64px, 8vw, 120px);
+    padding-inline: var(--side);
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+  .name {
+    /* Sized so the name fills the width between the page edges. */
+    margin-top: clamp(20px, 5cqw, 72px);
+    margin-left: -0.065em;
+    padding-inline: var(--side);
+    color: #4a73e0;
+    font-family: var(--display);
+    font-size: calc((100cqw - 2 * var(--side)) / 9.14);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+    user-select: none;
+  }
+  .name span + span {
+    margin-left: 0.24em;
+  }
+  .name i {
+    display: inline-block;
+  }
+  canvas {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: calc(100cqw / 9 + 300px);
+    pointer-events: none;
+  }
+
+  @media (max-width: 960px) {
+    .top {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 640px) {
+    .site-footer {
+      --side: 20px;
+    }
+    .groups {
+      grid-template-columns: repeat(2, auto);
+      justify-content: start;
+      gap: var(--s6) var(--s8);
+    }
+    .groups a {
+      padding-block: 8px;
+    }
+    .top .btn {
+      width: 100%;
+      justify-content: center;
+    }
+    /* One word to a line. */
+    .name {
+      font-size: calc((100cqw - 2 * var(--side)) / 5.5);
+      line-height: 0.92;
+      padding-bottom: 0.1em;
+    }
+    .name span,
+    .name span + span {
+      display: block;
+      margin-left: 0;
+    }
+    canvas {
+      height: calc(100cqw / 2.6 + 260px);
+    }
+  }
+</style>

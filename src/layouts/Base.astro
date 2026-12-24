@@ -1,27 +1,31 @@
 ---
 import "../styles/global.css";
+import Footer from "../components/Footer.astro";
 import { site } from "../data/site";
 
 interface Props {
   title?: string;
   description?: string;
+  /** The page opens on the full-screen scene: the header floats over it and the page draws its own snow. */
+  immersive?: boolean;
 }
 
-const { title, description = site.description } = Astro.props;
+const { title, description = site.description, immersive = false } = Astro.props;
 const fullTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.role}`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const shareImage = new URL("/og.jpg", Astro.site);
 const path = Astro.url.pathname;
 
 const nav = [
   { label: "Work", href: "/work/skilldeck", match: "/work" },
   { label: "Projects", href: "/projects", match: "/projects" },
   { label: "About", href: "/about", match: "/about" },
-  { label: "Contact", href: "/#contact", match: "#" },
+  { label: "Contact", href: "#contact", match: "#" },
 ];
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class:list={{ immersive }}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -33,64 +37,72 @@ const nav = [
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta name="twitter:card" content="summary" />
-    <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f1113" media="(prefers-color-scheme: dark)" />
+    <meta property="og:image" content={shareImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`${site.name}, ${site.role}`} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={shareImage} />
+    <meta name="theme-color" content="#eef3f9" />
     <script is:inline>
       (function () {
-        var saved = null;
+        var root = document.documentElement;
+        var theme = null;
+        var snow = null;
         try {
-          saved = localStorage.getItem("theme");
+          theme = localStorage.getItem("theme");
+          snow = localStorage.getItem("snow");
         } catch (e) {}
-        var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.dataset.theme = dark ? "dark" : "light";
-        document.documentElement.classList.add("js");
+        var dark = theme ? theme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        root.dataset.theme = dark ? "dark" : "light";
+        root.dataset.snow = snow === "off" ? "off" : "on";
+        root.classList.add("js");
+        if (dark) document.querySelector("meta[name=theme-color]").content = "#0d1730";
       })();
     </script>
   </head>
-  <body>
+  <body id="top">
     <a class="skip" href="#main">Skip to content</a>
-    <header class="wrap site-header" id="site-header">
-      <a class="brand" href="/">{site.name}</a>
-      <div class="tools">
-        <button class="theme" type="button" id="theme-toggle" aria-label="Switch colour theme">
-          <span aria-hidden="true">◐</span>
-        </button>
-        <button class="menu" type="button" id="menu-toggle" aria-expanded="false" aria-controls="site-nav">
-          Menu
-        </button>
+    <header class="site-header" id="site-header">
+      <div class="wrap bar">
+        <a class="brand" href="/">{site.name}</a>
+        <div class="tools">
+          <button class="round" type="button" id="snow-toggle" aria-label="Falling snow" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.2 12 6.7l2.5-2.5M9.5 19.8l2.5-2.5 2.5 2.5M4 10.9l3.4-.9-.9-3.4M20 13.1l-3.4.9.9 3.4M4 13.1l3.4.9-.9 3.4M20 10.9l-3.4-.9.9-3.4"></path>
+            </svg>
+          </button>
+          <button class="round" type="button" id="theme-toggle" aria-label="Switch colour theme">
+            <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.3 8.3 0 0 1 9.8 4a8.3 8.3 0 1 0 10.2 10.2z"></path></svg>
+            <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"></path>
+            </svg>
+          </button>
+          <button class="menu" type="button" id="menu-toggle" aria-expanded="false" aria-controls="site-nav">
+            Menu
+          </button>
+        </div>
+        <nav aria-label="Main" id="site-nav">
+          <ul>
+            {
+              nav.map((item) => (
+                <li>
+                  <a href={item.href} aria-current={path.startsWith(item.match) ? "page" : undefined}>
+                    {item.label}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
       </div>
-      <nav aria-label="Main" id="site-nav">
-        <ul>
-          {
-            nav.map((item) => (
-              <li>
-                <a href={item.href} aria-current={path.startsWith(item.match) ? "page" : undefined}>
-                  {item.label}
-                </a>
-              </li>
-            ))
-          }
-        </ul>
-      </nav>
     </header>
 
     <main id="main">
       <slot />
     </main>
 
-    <footer class="wrap site-footer">
-      <p>© {new Date().getFullYear()} {site.name}</p>
-      <ul>
-        <li><a href={site.github}>GitHub</a></li>
-        <li><a href={site.linkedin}>LinkedIn</a></li>
-        <li><a href={`mailto:${site.email}`}>Email</a></li>
-        <li class="prev">
-          Earlier versions:
-          {site.previous.map((v) => <a href={v.href}>{v.label}</a>)}
-        </li>
-      </ul>
-    </footer>
+    <Footer />
 
     <script is:inline>
       (function () {
@@ -113,14 +125,135 @@ const nav = [
           if (e.key === "Escape") setOpen(false);
         });
       })();
-      document.getElementById("theme-toggle").addEventListener("click", function () {
+      (function () {
         var root = document.documentElement;
-        var next = root.dataset.theme === "dark" ? "light" : "dark";
-        root.dataset.theme = next;
-        try {
-          localStorage.setItem("theme", next);
-        } catch (e) {}
-      });
+        var snow = document.getElementById("snow-toggle");
+        function save(key, value) {
+          root.dataset[key] = value;
+          try {
+            localStorage.setItem(key, value);
+          } catch (e) {}
+          window.dispatchEvent(new Event(key + "change"));
+        }
+        snow.setAttribute("aria-pressed", String(root.dataset.snow !== "off"));
+        snow.addEventListener("click", function () {
+          var next = root.dataset.snow === "off" ? "on" : "off";
+          snow.setAttribute("aria-pressed", String(next === "on"));
+          save("snow", next);
+        });
+        document.getElementById("theme-toggle").addEventListener("click", function () {
+          var next = root.dataset.theme === "dark" ? "light" : "dark";
+          document.querySelector("meta[name=theme-color]").content = next === "dark" ? "#0d1730" : "#eef3f9";
+          save("theme", next);
+        });
+
+        // Over the scene the header is see-through; past it, solid.
+        var journey = root.classList.contains("immersive") && document.querySelector(".journey");
+        if (journey) {
+          new IntersectionObserver(
+            function (entries) {
+              root.classList.toggle("past-journey", !entries[entries.length - 1].isIntersecting);
+            },
+            { rootMargin: "-64px 0px 0px 0px" },
+          ).observe(journey);
+        }
+      })();
+    </script>
+
+    <script>
+      // Light snowfall behind the page. The home page has its own, inside the scene.
+      const root = document.documentElement;
+      const still = matchMedia("(prefers-reduced-motion: reduce)");
+      if (!root.classList.contains("immersive")) {
+        const canvas = document.createElement("canvas");
+        canvas.className = "flakes";
+        canvas.setAttribute("aria-hidden", "true");
+        const c = canvas.getContext("2d")!;
+        let w = 0, h = 0, raf = 0, last = 0, strength = 1;
+        const mouse = { x: -999, y: -999 };
+        // Small ones are far away: slower and fainter.
+        const flakes = Array.from({ length: innerWidth < 641 ? 26 : 60 }, () => {
+          const near = Math.random() ** 2.2;
+          return {
+            x: Math.random(), y: Math.random(), size: 3 + near * 11, speed: 16 + near * 34,
+            alpha: 0.75 - near * 0.4, phase: Math.random() * 6.3, dx: 0, dy: 0,
+          };
+        });
+        // One soft flake, drawn once in the theme's colour and stamped at every size.
+        const stamp = document.createElement("canvas");
+        stamp.width = stamp.height = 64;
+
+        function measure() {
+          const ratio = Math.min(devicePixelRatio, 2);
+          w = innerWidth;
+          h = innerHeight;
+          canvas.width = w * ratio;
+          canvas.height = h * ratio;
+          c.setTransform(ratio, 0, 0, ratio, 0, 0);
+        }
+        function paint() {
+          const s = stamp.getContext("2d")!;
+          const glow = s.createRadialGradient(32, 32, 0, 32, 32, 32);
+          for (let i = 0; i <= 8; i++) glow.addColorStop(i / 8, `rgb(0 0 0 / ${Math.exp(-((i / 8) ** 2) * 4) * (1 - (i / 8) ** 4)})`);
+          s.globalCompositeOperation = "copy";
+          s.fillStyle = glow;
+          s.fillRect(0, 0, 64, 64);
+          s.globalCompositeOperation = "source-in";
+          s.fillStyle = getComputedStyle(root).getPropertyValue("--flake").trim();
+          s.fillRect(0, 0, 64, 64);
+          // On the light page flakes are darker than the background, so keep them faint.
+          strength = root.dataset.theme === "dark" ? 1 : 0.7;
+        }
+        function frame(now: number) {
+          raf = requestAnimationFrame(frame);
+          const dt = Math.min((now - last) / 1000, 0.05);
+          last = now;
+          c.clearRect(0, 0, w, h);
+          const wind = Math.sin(now / 5200) * 9 + Math.sin(now / 12700) * 7;
+          for (const f of flakes) {
+            f.y += (f.speed * dt) / h;
+            f.x += ((Math.sin(now / 1600 + f.phase) * 9 + (wind * f.speed) / 30) * dt) / w;
+            if (f.x < -0.03) f.x = 1.03;
+            else if (f.x > 1.03) f.x = -0.03;
+            if (f.y > 1.03) {
+              f.y = -0.03;
+              f.x = Math.random();
+            }
+            // Flakes near the pointer are pushed aside, then drift back.
+            const px = f.x * w, py = f.y * h;
+            const ax = px + f.dx - mouse.x, ay = py + f.dy - mouse.y;
+            const d = Math.hypot(ax, ay) || 1;
+            const push = d < 130 ? (130 - d) * 5 * dt : 0;
+            f.dx = (f.dx + (ax / d) * push) * (1 - dt * 1.6);
+            f.dy = (f.dy + (ay / d) * push) * (1 - dt * 1.6);
+            const x = px + f.dx, y = py + f.dy;
+            c.globalAlpha = f.alpha * strength;
+            c.drawImage(stamp, x - f.size, y - f.size * 1.1, f.size * 2, f.size * 2.2);
+          }
+        }
+        function run() {
+          cancelAnimationFrame(raf);
+          const on = root.dataset.snow !== "off" && !still.matches && !document.hidden;
+          c.clearRect(0, 0, w, h);
+          if (!on) return;
+          last = performance.now();
+          raf = requestAnimationFrame(frame);
+        }
+        document.body.prepend(canvas);
+        measure();
+        paint();
+        run();
+        addEventListener("resize", measure);
+        addEventListener("snowchange", run);
+        addEventListener("themechange", paint);
+        still.addEventListener("change", run);
+        document.addEventListener("visibilitychange", run);
+        addEventListener("pointermove", (e) => {
+          mouse.x = e.clientX;
+          mouse.y = e.clientY;
+        }, { passive: true });
+        document.documentElement.addEventListener("pointerleave", () => (mouse.x = mouse.y = -999));
+      }
     </script>
   </body>
 </html>
@@ -134,18 +267,51 @@ const nav = [
     padding: 8px 12px;
     border: 1px solid var(--line);
     border-radius: var(--r1);
-    z-index: 10;
+    z-index: 30;
   }
   .skip:focus {
     left: 8px;
   }
-  .site-header {
+  /* Behind the content and above the page colour, so cards and images cover it. */
+  :global(.flakes) {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .bar {
     display: grid;
     grid-template-columns: auto 1fr auto;
     grid-template-areas: "brand nav tools";
     align-items: center;
     gap: var(--s5);
-    padding-block: var(--s5);
+    min-height: var(--header);
+    padding-block: var(--s3);
+  }
+  :global(.immersive) .site-header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 20;
+    transition: background 200ms;
+  }
+  /* Without the pinned flight, text scrolls past, so the header stays at the top. */
+  :global(.immersive:not(.live)) .site-header {
+    position: absolute;
+  }
+  :global(.landed) .site-header,
+  :global(.past-journey) .site-header,
+  :global(.immersive) .site-header.open {
+    background: var(--bg);
+  }
+  /* Over the opening photographs the header is always light on dark. */
+  :global(.immersive:not(.landed, .past-journey)) .site-header:not(.open) {
+    --ink: #f4f7ff;
+    --accent: #ffb066;
+    --glass: rgb(20 32 66 / 0.62);
+    --tint: #2c3e70;
+    --halo: rgb(5 10 26 / 0.7);
   }
   .brand {
     grid-area: brand;
@@ -176,49 +342,76 @@ const nav = [
     color: var(--ink);
     text-decoration: none;
   }
+  /* Full-strength text while the scene shows through. */
+  :global(.immersive) :is(.brand, nav a) {
+    color: var(--ink);
+    text-shadow: 0 0 14px var(--halo), 0 0 5px var(--halo);
+  }
+  :global(.immersive) nav a:hover {
+    color: var(--accent);
+  }
   .tools {
     grid-area: tools;
     display: flex;
     align-items: center;
     gap: var(--s2);
   }
-  .theme,
+  .round,
   .menu {
-    height: 36px;
-    border: 1px solid var(--line);
-    background: transparent;
+    height: 40px;
+    border: 0;
+    background: var(--glass);
     color: var(--ink);
     cursor: pointer;
     transition: background 150ms;
   }
-  .theme {
-    width: 36px;
+  .round {
+    width: 40px;
     display: grid;
     place-items: center;
+    padding: 0;
     border-radius: 50%;
-    font-size: 1rem;
-    line-height: 1;
+  }
+  .round svg {
+    width: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  #snow-toggle[aria-pressed="false"] svg {
+    opacity: 0.4;
+  }
+  /* The icon shows what the button switches to. */
+  :global([data-theme="dark"]) .moon,
+  :global([data-theme="light"]) .sun {
+    display: none;
   }
   .menu {
     display: none;
     padding: 0 var(--s4);
-    border-radius: 18px;
+    border-radius: 20px;
     font: 500 0.875rem/1 var(--sans);
   }
-  .theme:hover,
+  .round:hover,
   .menu:hover {
     background: var(--tint);
   }
 
   /* Phone: name and buttons on one line; links open in a panel below. */
+  @media (prefers-reduced-motion: reduce) {
+    #snow-toggle {
+      display: none;
+    }
+  }
   @media (max-width: 640px) {
-    .site-header {
+    .bar {
       grid-template-columns: 1fr auto;
       grid-template-areas:
         "brand tools"
         "nav nav";
       row-gap: 0;
-      padding-block: var(--s4);
     }
     :global(.js) .menu {
       display: inline-flex;
@@ -253,41 +446,6 @@ const nav = [
       display: block;
       padding-block: var(--s4);
       font-size: 1.0625rem;
-    }
-  }
-
-  .site-footer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--s4) var(--s6);
-    padding-block: var(--s6) var(--s7);
-    border-top: 1px solid var(--line);
-    font-size: 0.875rem;
-    color: var(--muted);
-  }
-  .site-footer ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2) var(--s5);
-  }
-  .site-footer a {
-    color: var(--muted);
-  }
-  .site-footer a:hover {
-    color: var(--ink);
-  }
-  .prev a {
-    margin-left: var(--s2);
-  }
-  @media (max-width: 640px) {
-    .site-footer {
-      flex-direction: column;
-      gap: var(--s3);
-      padding-block: var(--s6);
-    }
-    .site-footer ul {
-      gap: var(--s2) var(--s4);
     }
   }
 </style>

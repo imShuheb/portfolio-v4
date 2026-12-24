@@ -16,8 +16,11 @@ export interface Project {
   solution: string;
   highlights: string[];
   built: { part: string; detail: string }[];
-  // Steps of the data flow, drawn as a diagram when there is no screenshot.
+  // What the cover picture shows. Its files are public/shots/covers/<slug>.webp and <slug>-900.webp.
+  cover: string;
+  // Steps of the data flow, drawn as an animated diagram on the project's page.
   flow?: string[];
+  // Screens of the real app, filled with made-up data. Two wide ones share a row, in this order.
   images?: { src: string; alt: string; tall?: boolean }[];
   links?: { label: string; href: string }[];
   note?: string;
@@ -32,6 +35,7 @@ export const projects: Project[] = [
     kind: "Product",
     tier: "featured",
     stack: ["TypeScript", "Node.js", "Fastify", "RabbitMQ", "OpenSearch", "MongoDB", "React", "Docker"],
+    cover: "Diagram of ApiPulse: the SDK sends events through an ingest API and RabbitMQ to a worker, OpenSearch and the dashboard",
     problem:
       "When an API slows down or starts failing, the first questions are which route, since when, and what the failing requests looked like. Answering them usually means a heavy monitoring suite or digging through logs.",
     solution:
@@ -55,6 +59,114 @@ export const projects: Project[] = [
     note: "The repository is private. I'm happy to walk through it on a call.",
   },
   {
+    slug: "private-storage",
+    title: "Private Storage",
+    tagline: "A self-hosted, drive-style explorer for any S3-compatible storage.",
+    year: "2026",
+    kind: "Open source",
+    tier: "featured",
+    stack: ["Go", "React", "TypeScript", "SQLite", "S3 API", "Docker"],
+    cover: "Private Storage showing a drive with folders and a grid of photo, video and document files",
+    problem:
+      "S3 storage is cheap and dependable, but the provider consoles are built for engineers. Browsing, searching and sharing files across several buckets and providers is slow and awkward.",
+    solution:
+      "Private Storage puts a familiar drive interface on top of S3. One install connects to AWS, MinIO, Cloudflare R2 or Wasabi and manages several storage profiles side by side. It runs as a single Docker image.",
+    highlights: [
+      "List and grid views, breadcrumbs, multi-select and drag-and-drop uploads, including whole folders.",
+      "Upload panel with per-file progress and cancel.",
+      "Storage insights: usage by file type, largest folders, size and age breakdowns, possible duplicates.",
+      "Search by file name across the whole bucket, not just the current folder.",
+      "S3 access and secret keys are encrypted with AES-GCM before they are saved.",
+      "Owner and user accounts with separate permissions.",
+    ],
+    built: [
+      { part: "Backend", detail: "Go service that talks to the S3 API and streams uploads and downloads." },
+      { part: "Storage", detail: "SQLite holds the admin identity and connection profiles; credentials are encrypted at rest." },
+      { part: "Interface", detail: "React and TypeScript single-page app." },
+      { part: "Delivery", detail: "Published as a Docker image on Docker Hub." },
+    ],
+    images: [
+      { src: "/shots/private-storage/storage-insights.webp", alt: "Storage insights showing 487 GB across 5,729 files, a bar of usage by file type and the largest folders" },
+      { src: "/shots/private-storage/uploads.webp", alt: "A project folder in list view while files upload, with a panel showing the progress of each file" },
+      { src: "/shots/private-storage/user-permissions.webp", alt: "Permissions for one user, with separate switches for viewing, editing, SFTP login, connections and settings" },
+      { src: "/shots/private-storage/connections.webp", alt: "Storage profiles on Cloudflare R2, AWS S3, Wasabi, a NAS and MinIO, with the active one highlighted" },
+    ],
+    links: [
+      { label: "GitHub", href: "https://github.com/imShuheb/private-cloud" },
+      { label: "Docker Hub", href: "https://hub.docker.com/r/shuheb04/private-cloud" },
+    ],
+  },
+  {
+    slug: "shortli",
+    title: "ShortLi",
+    tagline: "A URL shortener with analytics, redirected from the edge.",
+    year: "2025",
+    kind: "Product",
+    tier: "featured",
+    stack: ["Next.js", "TypeScript", "Cloudflare Workers", "Workers KV", "MongoDB", "Redis", "NextAuth"],
+    cover: "ShortLi analytics in light and dark, with total clicks, clicks over time and a breakdown by device",
+    problem:
+      "A short link is only useful if the redirect is fast everywhere and you can see who clicked. Sending every click through the main application makes redirects slow and ties them to that server's uptime.",
+    solution:
+      "ShortLi answers redirects from a Cloudflare Worker that reads the link from Workers KV, close to the visitor. The Next.js application handles sign-in, link management and analytics, and stays out of the redirect path.",
+    highlights: [
+      "Edge redirects through a Cloudflare Worker backed by Workers KV.",
+      "Click analytics with charts for each link.",
+      "Custom aliases and QR code generation.",
+      "Email and Google sign-in.",
+      "Redis cache in front of MongoDB for hot lookups.",
+      "Input validation with Zod and a Jest test suite.",
+    ],
+    built: [
+      { part: "App", detail: "Next.js dashboard and API routes, with MongoDB for links and users and NextAuth for sign-in." },
+      { part: "Edge", detail: "Cloudflare Worker that resolves short codes from KV and redirects." },
+      { part: "Cache", detail: "Redis in front of the database." },
+    ],
+    images: [
+      { src: "/shots/shortli/link-stats.webp", alt: "Analytics for one short link: browsers, operating systems, clicks over time and top referrers" },
+      { src: "/shots/shortli/analytics-dark.webp", alt: "The ShortLi analytics overview in dark mode, with the clicks chart, device ring and location lists" },
+      { src: "/shots/shortli/qr-code.webp", alt: "QR code for a short link, open over the list of links, with a button to download it" },
+      { src: "/shots/shortli/projects.webp", alt: "ShortLi projects as cards, each showing its number of links and clicks" },
+    ],
+    links: [{ label: "Live site", href: "https://shortli.in/" }],
+  },
+  {
+    slug: "event-ecosystem",
+    title: "Event Ecosystem",
+    tagline: "Registration, QR tickets, door scanning and on-site printing for events.",
+    year: "2024 – 2026",
+    kind: "Freelance",
+    tier: "featured",
+    stack: ["TypeScript", "React", "Express", "MongoDB", "RabbitMQ", "React Native", "Electron", "Docker"],
+    cover: "Event analytics with registrations and check-ins, beside the phone app scanning a QR ticket",
+    problem:
+      "Running an event by hand means registration in spreadsheets, tickets sent one by one, and check-in from a printed list. That leads to queues at the door and mistakes on the list.",
+    solution:
+      "Four applications that cover an event from sign-up to the door. Organisers build a form or import attendees from Excel, each attendee gets a QR ticket, staff scan it on a phone, and a desktop app prints QR labels on the spot.",
+    highlights: [
+      "Registration form builder with custom fields.",
+      "Bulk attendee import from Excel.",
+      "QR ticket generated per attendee and sent by email and WhatsApp.",
+      "Phone app that scans tickets at the entrance.",
+      "Windows desktop app that prints QR labels on site, with a history and reprints.",
+      "The whole web stack starts with one Docker Compose command.",
+    ],
+    built: [
+      { part: "Dashboard", detail: "React and Redux Toolkit app for organisers, served by Nginx." },
+      { part: "Server", detail: "Express API with MongoDB, S3 file storage, QR generation, and email and WhatsApp delivery." },
+      { part: "Queue", detail: "RabbitMQ queues the email and WhatsApp messages, so a large import does not slow the server down." },
+      { part: "Scanner", detail: "React Native (Expo) app that reads QR tickets with the camera." },
+      { part: "Print app", detail: "Electron app for Windows, built and released through GitHub Actions." },
+    ],
+    images: [
+      { src: "/shots/event-ecosystem/participants.webp", alt: "Participants table with contact details, check-in state, and email and WhatsApp delivery status for each attendee" },
+      { src: "/shots/event-ecosystem/phone-scanner.webp", alt: "Phone scanner app lining up an attendee's QR ticket inside the camera frame", tall: true },
+      { src: "/shots/event-ecosystem/form-builder.webp", alt: "Registration form builder with a text field, a multiple-choice question and the form's event settings" },
+      { src: "/shots/event-ecosystem/print-history.webp", alt: "Print history in the Windows app, with filters and a reprint button for each attendee" },
+    ],
+    note: "Private client work, so there is no public repository.",
+  },
+  {
     slug: "counselling-platform",
     title: "Counselling Platform",
     tagline: "A counselling platform that connects students with mentors over chat and voice calls.",
@@ -62,6 +174,7 @@ export const projects: Project[] = [
     kind: "Client",
     tier: "featured",
     stack: ["NestJS", "TypeScript", "MongoDB", "Redis", "Socket.IO", "Bull", "React", "Next.js", "Razorpay", "Docker"],
+    cover: "Diagram of the counselling platform: the student app, NestJS API, Socket.IO chat, MongoDB, Redis queue and mentor dashboard",
     problem:
       "Schools wanted to give students private access to a counsellor, but support depended on appointments and on students being willing to ask in person. There was no simple way to reach a mentor at the moment it mattered, or for a school to see that support was being delivered.",
     solution:
@@ -86,111 +199,6 @@ export const projects: Project[] = [
     note: "Client project built at Kandra Digitals. The code is private.",
   },
   {
-    slug: "private-storage",
-    title: "Private Storage",
-    tagline: "A self-hosted, drive-style explorer for any S3-compatible storage.",
-    year: "2026",
-    kind: "Open source",
-    tier: "featured",
-    stack: ["Go", "React", "TypeScript", "SQLite", "S3 API", "Docker"],
-    problem:
-      "S3 storage is cheap and dependable, but the provider consoles are built for engineers. Browsing, searching and sharing files across several buckets and providers is slow and awkward.",
-    solution:
-      "Private Storage puts a familiar drive interface on top of S3. One install connects to AWS, MinIO, Cloudflare R2 or Wasabi and manages several storage profiles side by side. It runs as a single Docker image.",
-    highlights: [
-      "List and grid views, breadcrumbs, multi-select and drag-and-drop uploads, including whole folders.",
-      "Upload panel with per-file progress and cancel.",
-      "Storage insights: usage by file type, largest folders, size and age breakdowns, possible duplicates.",
-      "Search by file name across the whole bucket, not just the current folder.",
-      "S3 access and secret keys are encrypted with AES-GCM before they are saved.",
-      "Owner and user accounts with separate permissions.",
-    ],
-    built: [
-      { part: "Backend", detail: "Go service that talks to the S3 API and streams uploads and downloads." },
-      { part: "Storage", detail: "SQLite holds the admin identity and connection profiles; credentials are encrypted at rest." },
-      { part: "Interface", detail: "React and TypeScript single-page app." },
-      { part: "Delivery", detail: "Published as a Docker image on Docker Hub." },
-    ],
-    images: [
-      { src: "/shots/private-cloud/2.png", alt: "Private Storage file browser" },
-      { src: "/shots/private-cloud/3.png", alt: "Adding a storage connection in Private Storage" },
-      { src: "/shots/private-cloud/4.png", alt: "Creating a user in Private Storage settings" },
-      { src: "/shots/private-cloud/1.png", alt: "Private Storage sign-in screen" },
-    ],
-    links: [
-      { label: "GitHub", href: "https://github.com/imShuheb/private-cloud" },
-      { label: "Docker Hub", href: "https://hub.docker.com/r/shuheb04/private-cloud" },
-    ],
-  },
-  {
-    slug: "shortli",
-    title: "ShortLi",
-    tagline: "A URL shortener with analytics, redirected from the edge.",
-    year: "2025",
-    kind: "Product",
-    tier: "featured",
-    stack: ["Next.js", "TypeScript", "Cloudflare Workers", "Workers KV", "MongoDB", "Redis", "NextAuth"],
-    problem:
-      "A short link is only useful if the redirect is fast everywhere and you can see who clicked. Sending every click through the main application makes redirects slow and ties them to that server's uptime.",
-    solution:
-      "ShortLi answers redirects from a Cloudflare Worker that reads the link from Workers KV, close to the visitor. The Next.js application handles sign-in, link management and analytics, and stays out of the redirect path.",
-    highlights: [
-      "Edge redirects through a Cloudflare Worker backed by Workers KV.",
-      "Click analytics with charts for each link.",
-      "Custom aliases and QR code generation.",
-      "Email and Google sign-in.",
-      "Redis cache in front of MongoDB for hot lookups.",
-      "Input validation with Zod and a Jest test suite.",
-    ],
-    built: [
-      { part: "App", detail: "Next.js dashboard and API routes, with MongoDB for links and users and NextAuth for sign-in." },
-      { part: "Edge", detail: "Cloudflare Worker that resolves short codes from KV and redirects." },
-      { part: "Cache", detail: "Redis in front of the database." },
-    ],
-    images: [
-      { src: "/shots/shortli/1.png", alt: "ShortLi home page" },
-      { src: "/shots/shortli/2.png", alt: "ShortLi screen" },
-      { src: "/shots/shortli/3.png", alt: "ShortLi screen" },
-      { src: "/shots/shortli/4.png", alt: "ShortLi screen" },
-    ],
-    links: [{ label: "Live site", href: "https://shortli.in/" }],
-  },
-  {
-    slug: "event-ecosystem",
-    title: "Event Ecosystem",
-    tagline: "Registration, QR tickets, door scanning and badge printing for events.",
-    year: "2024 – 2026",
-    kind: "Freelance",
-    tier: "featured",
-    stack: ["TypeScript", "React", "Express", "MongoDB", "RabbitMQ", "React Native", "Electron", "Docker"],
-    problem:
-      "Running an event by hand means registration in spreadsheets, tickets sent one by one, and check-in from a printed list. That leads to queues at the door and badges that have to be printed in advance.",
-    solution:
-      "Four applications that cover an event from sign-up to the door. Organisers build a form or import attendees from Excel, each attendee gets a QR ticket, staff scan it on a phone, and a desktop app prints the badge on the spot.",
-    highlights: [
-      "Registration form builder with custom fields.",
-      "Bulk attendee import from Excel.",
-      "QR ticket generated per attendee and sent by email and WhatsApp.",
-      "Phone app that scans tickets at the entrance.",
-      "Windows desktop app that prints badges on site.",
-      "The whole web stack starts with one Docker Compose command.",
-    ],
-    built: [
-      { part: "Dashboard", detail: "React and Redux Toolkit app for organisers, served by Nginx." },
-      { part: "Server", detail: "Express API with MongoDB, S3 file storage, QR generation, and email and WhatsApp delivery." },
-      { part: "Queue", detail: "RabbitMQ carries delivery and print jobs between the server and the desktop app." },
-      { part: "Scanner", detail: "React Native (Expo) app that reads QR tickets with the camera." },
-      { part: "Print app", detail: "Electron app for Windows, built and released through GitHub Actions." },
-    ],
-    images: [
-      { src: "/shots/event/1.png", alt: "Event Ecosystem dashboard" },
-      { src: "/shots/event/5.png", alt: "Event Ecosystem screen" },
-      { src: "/shots/event/3.png", alt: "Event Ecosystem screen" },
-      { src: "/shots/event/4.png", alt: "Event Ecosystem screen" },
-    ],
-    note: "Private client work, so there is no public repository.",
-  },
-  {
     slug: "archivemaster",
     title: "ArchiveMaster",
     tagline: "A desktop app that sorts scattered photos, videos and documents by date.",
@@ -198,6 +206,7 @@ export const projects: Project[] = [
     kind: "Open source",
     tier: "featured",
     stack: ["Python", "pywebview", "Pillow", "HTML/CSS/JS", "PyInstaller", "GitHub Actions"],
+    cover: "ArchiveMaster after a finished run, with counts of files scanned, copied and set aside as duplicates",
     problem:
       "Years of phone backups and camera dumps end up as thousands of files in random folders, many of them copies of each other.",
     solution:
@@ -216,9 +225,10 @@ export const projects: Project[] = [
       { part: "Packaging", detail: "PyInstaller builds and an Inno Setup installer, produced by GitHub Actions." },
     ],
     images: [
-      { src: "/shots/archivemaster/SS2.png", alt: "ArchiveMaster organise screen" },
-      { src: "/shots/archivemaster/SS1.png", alt: "ArchiveMaster session history" },
-      { src: "/shots/archivemaster/SS3.png", alt: "ArchiveMaster settings" },
+      { src: "/shots/archivemaster/organise-complete.webp", alt: "ArchiveMaster after a finished run: 8462 files scanned, 7618 copied and 791 duplicates set aside" },
+      { src: "/shots/archivemaster/organise-running.webp", alt: "ArchiveMaster part-way through a phone backup, with progress, speed, time remaining, and pause and cancel buttons" },
+      { src: "/shots/archivemaster/history.webp", alt: "ArchiveMaster history listing past sessions with files scanned, duplicates, data size and time taken" },
+      { src: "/shots/archivemaster/settings.webp", alt: "ArchiveMaster settings for the default operation, date folder structure, duplicates folder and file types" },
     ],
     links: [
       { label: "Download for Windows (.exe)", href: "https://github.com/imShuheb/ArchiveMaster/releases/latest/download/ArchiveMaster_Setup.exe" },
@@ -235,6 +245,7 @@ export const projects: Project[] = [
     kind: "Open source",
     tier: "featured",
     stack: ["TypeScript", "VS Code Extension API", "esbuild"],
+    cover: "VS Code with the Unused Assets Finder panel listing nine unused images and a preview of one of them",
     problem:
       "Front-end projects collect images that nothing references any more. They make the repository and the build heavier, and finding them by hand means searching for every file name one at a time.",
     solution:
@@ -245,15 +256,20 @@ export const projects: Project[] = [
       "Delete a single file from the list, or all unused files at once.",
       "Checks references in .js, .ts, .jsx, .tsx, .html and .css files.",
       "Supports .jpg, .jpeg, .png, .svg, .gif, .bmp and .webp.",
-      "Skips folders such as node_modules and .next, and the list can be changed.",
-      "Caches results so repeat scans are fast, with a refresh button to rescan.",
+      "Skips folders such as node_modules and .next.",
+      "Remembers what it has already checked, so repeat scans are fast.",
     ],
     built: [
       { part: "Extension", detail: "TypeScript on the VS Code Extension API, with a tree view provider for the sidebar panel and commands for refresh and delete." },
       { part: "Scanner", detail: "Walks the workspace, collects image files and searches code files for references to each one." },
       { part: "Build", detail: "Bundled with esbuild. MIT licensed." },
     ],
-    images: [{ src: "/shots/extension/2.png", alt: "Unused Assets Finder listing in the VS Code extensions view" }],
+    images: [
+      { src: "/shots/unused-assets-finder/unused-image-preview.webp", alt: "An unused picture opened from the Unused Assets Finder panel, with a delete button beside its name" },
+      { src: "/shots/unused-assets-finder/panel-with-code.webp", alt: "The Unused Assets Finder panel listing unused images next to a React component" },
+      { src: "/shots/unused-assets-finder/panel-code-and-preview.webp", alt: "VS Code with the panel of unused images, the code in the middle and one unused image previewed on the right" },
+      { src: "/shots/unused-assets-finder/delete-all-confirm.webp", alt: "Unused Assets Finder asking for confirmation before deleting all nine unused images" },
+    ],
     links: [
       { label: "VS Code Marketplace", href: "https://marketplace.visualstudio.com/items?itemName=shuheb.unused-assets-finder" },
       { label: "GitHub", href: "https://github.com/imShuheb/unusedFiles-extension-vs-code" },
@@ -267,6 +283,7 @@ export const projects: Project[] = [
     kind: "Community",
     tier: "featured",
     stack: ["React Native", "Expo", "TypeScript", "Firebase", "Google Maps"],
+    cover: "Three B-Hero screens: a list of blood requests, requests pinned on a map, and the dashboard",
     problem:
       "When someone needs blood urgently, the request usually travels through forwarded messages and reaches donors who are too far away to help.",
     solution:
@@ -282,10 +299,10 @@ export const projects: Project[] = [
       { part: "Backend", detail: "Firebase for authentication and data." },
     ],
     images: [
-      { src: "/shots/bhero/1.jpeg", alt: "B-Hero mobile screen", tall: true },
-      { src: "/shots/bhero/2.jpeg", alt: "B-Hero mobile screen", tall: true },
-      { src: "/shots/bhero/3.jpeg", alt: "B-Hero mobile screen", tall: true },
-      { src: "/shots/bhero/4.jpeg", alt: "B-Hero mobile screen", tall: true },
+      { src: "/shots/b-hero/map.webp", alt: "City map with a coloured pin for each nearby blood request, and buttons to call, get directions or accept the open one", tall: true },
+      { src: "/shots/b-hero/requests.webp", alt: "Blood requests within a 25 km search radius, with blood group, when it is needed and how far away it is", tall: true },
+      { src: "/shots/b-hero/profile-request.webp", alt: "Profile with donation totals and one of the user's own requests, showing the donor who accepted it", tall: true },
+      { src: "/shots/b-hero/create-request.webp", alt: "Form for a new blood request with patient, phone, gender, blood group, reason, date and time", tall: true },
     ],
   },
 ];

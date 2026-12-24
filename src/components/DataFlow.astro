@@ -1,0 +1,382 @@
+---
+// A working model of how a request uses the data stores: a cache in front of the
+// database, and a queue behind it. The buttons send a request; the log shows each command.
+import { brandMark } from "../data/icons";
+import { slugify, toolUses } from "../data/uses";
+
+const nodes = [
+  { id: "api", name: "Node.js", role: "API", x: 13, y: 50 },
+  { id: "redis", name: "Redis", role: "Cache", x: 50, y: 14 },
+  { id: "mongo", name: "MongoDB", role: "Courses", x: 50, y: 50 },
+  { id: "mq", name: "RabbitMQ", role: "Queue", x: 50, y: 86 },
+  { id: "worker", name: "Worker", role: "Jobs", x: 87, y: 86 },
+  { id: "pg", name: "PostgreSQL", role: "Payments", x: 87, y: 14 },
+];
+const edges = {
+  redis: "M130 200C250 200 250 56 370 56H500",
+  mongo: "M130 200H500",
+  pg: "M130 200C250 200 250 128 370 128H640C760 128 760 56 870 56",
+  mq: "M130 200C250 200 250 344 370 344H500",
+  worker: "M500 344H870",
+  enrol: "M870 344C870 200 760 200 500 200",
+};
+---
+
+<div class="board dataflow" data-board>
+  <div class="map">
+    <svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
+      {Object.entries(edges).map(([id, d]) => <path data-edge={id} d={d} vector-effect="non-scaling-stroke" />)}
+    </svg>
+    <i class="packet" aria-hidden="true"></i>
+    {
+      nodes.map(({ id, name, role, x, y }) => {
+        const mark = brandMark(name);
+        const Tag = toolUses[name] ? "button" : "div";
+        return (
+          <Tag
+            class="node"
+            data-node={id}
+            style={`left:${x}%;top:${y}%`}
+            {...(toolUses[name] ? { type: "button", "data-go": slugify(name), title: `See where I've used ${name}` } : {})}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill={mark?.colour ?? "none"}>
+              {mark ? (
+                <path d={mark.path} />
+              ) : (
+                <path
+                  d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6ZM12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"
+                  stroke="#ffb066"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                />
+              )}
+            </svg>
+            <strong>{name}</strong>
+            <span>{role}</span>
+          </Tag>
+        );
+      })
+    }
+  </div>
+  <div class="console">
+    <div class="send">
+      <button type="button" data-send="read">Read a course</button>
+      <button type="button" data-send="write">Buy a course</button>
+    </div>
+    <ol data-log aria-live="polite"></ol>
+    <p class="result" data-result>Send a request to see which stores it touches. Read twice to use the cache.</p>
+  </div>
+</div>
+
+<script>
+  import gsap from "gsap";
+
+  type Step = { edge: string; node?: string; back?: boolean; store: string; text: string; reply?: string };
+  const board = document.querySelector<HTMLElement>(".dataflow")!;
+  const map = board.querySelector<HTMLElement>(".map")!;
+  const packet = board.querySelector<HTMLElement>(".packet")!;
+  const log = board.querySelector<HTMLElement>("[data-log]")!;
+  const result = board.querySelector<HTMLElement>("[data-result]")!;
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let cached = false;
+  let run: gsap.core.Timeline | undefined;
+
+  function requestFor(kind: string): [Step[], string] {
+    if (kind === "write") {
+      return [
+        [
+          { edge: "pg", back: true, store: "postgres", text: "UPDATE payments SET status = 'paid' WHERE id = 981" },
+          { edge: "mq", store: "rabbitmq", text: "publish payment.confirmed", reply: "receipt shown" },
+          { edge: "worker", store: "worker", text: "consume payment.confirmed", reply: "send the welcome email" },
+          { edge: "enrol", node: "mongo", store: "mongodb", text: "enrolments.insertOne({ course: 42, learner: 7 })" },
+        ],
+        "The learner got an answer after the second step. The rest happened in the background.",
+      ];
+    }
+    if (cached) {
+      return [
+        [{ edge: "redis", back: true, store: "redis", text: "GET course:42", reply: "found" }],
+        "Answered from the cache. The database was never asked.",
+      ];
+    }
+    cached = true;
+    return [
+      [
+        { edge: "redis", back: true, store: "redis", text: "GET course:42", reply: "not there" },
+        { edge: "mongo", back: true, store: "mongodb", text: "courses.findOne({ _id: 42 })", reply: "found" },
+        { edge: "redis", store: "redis", text: "SET course:42 {…} EX 300", reply: "kept for 5 minutes" },
+      ],
+      "Answered from the database, and now cached. Read it again to compare.",
+    ];
+  }
+
+  function write({ store, text, reply }: Step) {
+    const li = document.createElement("li");
+    const parts: [string, string][] = [["b", store], ["code", text]];
+    if (reply) parts.push(["em", reply]);
+    li.append(...parts.map(([tag, value]) => Object.assign(document.createElement(tag), { textContent: value })));
+    log.append(li);
+  }
+
+  function send(kind: string) {
+    run?.kill();
+    gsap.set(packet, { opacity: 0 });
+    board.querySelectorAll(".on").forEach((el) => el.classList.remove("on"));
+    log.replaceChildren();
+    result.textContent = "";
+    const [steps, summary] = requestFor(kind);
+    if (still.matches) {
+      steps.forEach(write);
+      result.textContent = summary;
+      return;
+    }
+    const tl = gsap.timeline({ onComplete: () => void (result.textContent = summary) });
+    run = tl;
+    for (const step of steps) {
+      const path = board.querySelector<SVGPathElement>(`[data-edge="${step.edge}"]`)!;
+      const node = board.querySelector(`[data-node="${step.node ?? step.edge}"]`)!;
+      const length = path.getTotalLength();
+      const pos = { t: 0 };
+      const place = () => {
+        const p = path.getPointAtLength(length * pos.t);
+        gsap.set(packet, { x: (p.x / 1000) * map.clientWidth, y: (p.y / 400) * map.clientHeight });
+      };
+      tl.call(() => {
+        path.classList.add("on");
+        place();
+        gsap.set(packet, { opacity: 1 });
+      });
+      tl.to(pos, { t: 1, duration: 0.6, ease: "power1.inOut", onUpdate: place });
+      tl.call(() => {
+        node.classList.add("on");
+        write(step);
+      });
+      if (step.back) tl.to(pos, { t: 0, duration: 0.5, ease: "power1.inOut", onUpdate: place }, "+=0.2");
+      tl.call(
+        () => {
+          gsap.set(packet, { opacity: 0 });
+          path.classList.remove("on");
+          node.classList.remove("on");
+        },
+        undefined,
+        "+=0.2",
+      );
+    }
+  }
+
+  board.addEventListener("click", (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("[data-send]");
+    if (b) send(b.dataset.send!);
+  });
+  // Shows one request when the visitor first arrives.
+  let shown = false;
+  document.addEventListener("flightstop", (e) => {
+    if ((e as CustomEvent).detail === 2 && !shown) {
+      shown = true;
+      gsap.delayedCall(0.9, () => void (run ?? send("read")));
+    }
+  });
+</script>
+
+<style>
+  .map {
+    position: relative;
+    height: clamp(260px, 40svh, 400px);
+  }
+  .map > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: rgb(140 170 240 / 0.38);
+    stroke-width: 1.5;
+  }
+  .map > svg path {
+    transition: stroke 200ms;
+  }
+  .map > svg path.on {
+    stroke: var(--accent);
+  }
+  .packet {
+    position: absolute;
+    left: -6px;
+    top: -6px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #ffd2a3;
+    box-shadow: 0 0 18px 6px rgb(255 176 102 / 0.7);
+    opacity: 0;
+  }
+  .node {
+    position: absolute;
+    translate: -50% -50%;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 12px;
+    align-items: center;
+    width: min(186px, 25.5%);
+    padding: 12px 14px;
+    border: 1px solid rgb(140 170 240 / 0.3);
+    border-radius: 10px;
+    background: linear-gradient(160deg, #1c2d5c, #101b3c);
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+    color: var(--ink);
+    font: 400 0.875rem/1.3 var(--sans);
+    text-align: left;
+    transition: border-color 200ms;
+  }
+  button.node {
+    cursor: pointer;
+  }
+  button.node:hover {
+    background: linear-gradient(160deg, #263b75, #16244e);
+  }
+  .node.on {
+    border-color: var(--accent);
+  }
+  .node svg {
+    grid-row: span 2;
+    width: 28px;
+    filter: brightness(1.3);
+  }
+  .node strong {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .node span {
+    color: var(--muted);
+  }
+  .console {
+    margin-top: 20px;
+    padding: 16px 18px 18px;
+    border: 1px solid rgb(140 170 240 / 0.22);
+    border-radius: 10px;
+    background: rgb(9 16 38 / 0.88);
+  }
+  .send {
+    display: flex;
+    gap: 8px;
+  }
+  .send button {
+    min-height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 4px;
+    background: #24376b;
+    color: var(--ink);
+    font: 600 0.9375rem/1 var(--sans);
+    cursor: pointer;
+    transition: background 150ms;
+  }
+  .send button:hover {
+    background: #304988;
+  }
+  .send button:first-child {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .send button:first-child:hover {
+    background: var(--accent-hover);
+  }
+  ol {
+    min-height: 8.6rem;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+    font: 400 0.8125rem/1.72rem var(--mono);
+  }
+  ol :global(li) {
+    display: flex;
+    gap: 12px;
+    white-space: nowrap;
+  }
+  ol :global(b) {
+    flex: 0 0 4.9rem;
+    color: #8fbcff;
+    font-weight: 500;
+  }
+  ol :global(code) {
+    overflow: hidden;
+    font: inherit;
+    text-overflow: ellipsis;
+  }
+  ol :global(em) {
+    margin-left: auto;
+    color: var(--accent);
+    font-style: normal;
+  }
+  .result {
+    min-height: 1.5em;
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 1240px) {
+    .node {
+      padding: 10px;
+      column-gap: 9px;
+    }
+    .node svg {
+      width: 22px;
+    }
+    .node strong {
+      font-size: 0.875rem;
+    }
+    .node span {
+      font-size: 0.75rem;
+    }
+  }
+  @media (max-width: 960px) {
+    .map {
+      height: 210px;
+    }
+    .console {
+      margin-top: 12px;
+      padding: 10px 12px;
+    }
+    /* Room for the latest command only. */
+    ol {
+      min-height: 2.1rem;
+      margin: 0;
+    }
+    ol :global(li) {
+      display: none;
+    }
+    ol :global(li:last-child) {
+      display: flex;
+      margin-top: 6px;
+    }
+    .result {
+      display: none;
+    }
+    .send button {
+      flex: 1;
+      min-height: 44px;
+      padding: 0 8px;
+    }
+  }
+  @media (max-width: 640px) {
+    .node {
+      width: 30%;
+      padding: 9px 7px;
+      column-gap: 5px;
+    }
+    .node svg {
+      grid-row: auto;
+      width: 16px;
+    }
+    .node strong {
+      font-size: 0.6875rem;
+    }
+    .node span,
+    ol :global(em) {
+      display: none;
+    }
+    ol :global(b) {
+      flex-basis: auto;
+    }
+  }
+</style>

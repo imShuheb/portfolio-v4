@@ -1,0 +1,653 @@
+---
+// The opening: a scroll-driven flight through five pictures (src/scene/flight.ts).
+// Each caption is a stop, and pins mark the tools on the picture. Without JavaScript,
+// WebGL or motion, the captions are ordinary sections, each over its own picture.
+import { brandMark } from "../data/icons";
+import { site, toolbox } from "../data/site";
+import { slugify, toolUses } from "../data/uses";
+import DataFlow from "./DataFlow.astro";
+import Platform from "./Platform.astro";
+
+type Pin = [name: string, x: number, y: number]; // position in the photo, 0 to 1
+interface Stop {
+  photo: string;
+  nav: string;
+  title: string;
+  text: string;
+  link?: { href: string; label: string };
+  pins?: Pin[];
+  Board?: typeof DataFlow;
+}
+const stops: Stop[] = [
+  {
+    photo: "delivery",
+    nav: "Delivery",
+    title: "Shipped in containers",
+    text: "GitHub Actions builds each service into a Docker image. Helm rolls it out to Kubernetes on DigitalOcean, and Cloudflare serves the media.",
+    link: { href: "/work/skilldeck", label: "How I deploy SkillDeck" },
+    pins: [["Docker", 0.735, 0.405], ["GitHub Actions", 0.825, 0.212], ["Kubernetes", 0.56, 0.8], ["Helm", 0.675, 0.79], ["DigitalOcean", 0.76, 0.78], ["Cloudflare", 0.838, 0.77]],
+  },
+  {
+    photo: "data",
+    nav: "Data",
+    title: "Stored, cached, queued",
+    text: "PostgreSQL holds the payments and MongoDB the courses. Redis keeps the busy records close, and RabbitMQ holds the work that can wait a second.",
+    link: { href: "/projects/apipulse", label: "See a queue at work in ApiPulse" },
+    Board: DataFlow,
+  },
+  {
+    photo: "platform",
+    nav: "SkillDeck",
+    title: "One platform, many businesses",
+    text: "SkillDeck runs a business's website, leads, courses, live classes and payments. Every customer shares the same services and gets a database of their own. I have worked on it at Kandra Digitals since 2022, across all five layers.",
+    link: { href: "/work/skilldeck", label: "Read the case study" },
+    Board: Platform,
+  },
+  {
+    photo: "desk",
+    nav: "Code",
+    title: "It all starts at this desk",
+    text: "React and Next.js in front, Node.js behind. Keep scrolling to step into the editor and open my projects.",
+  },
+];
+const photo = (name: string) => ({ src: `/photos/${name}.webp`, srcset: `/photos/${name}-1280.webp 1280w, /photos/${name}.webp 2560w`, sizes: "100vw" });
+
+const pinned = stops.flatMap((s) => s.pins ?? []).map(([name]) => name);
+if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.astro names something with no entry in uses.ts");
+---
+
+<section class="journey" aria-label="Introduction">
+  <span class="anchor" id="projects"></span>
+  <div class="stage">
+    <img class="poster" {...photo("hero")} alt="" width="2560" height="1440" fetchpriority="high" />
+    <canvas id="flight" aria-hidden="true"></canvas>
+    <div class="caption hero" data-caption="0">
+      <div class="wrap">
+        <h1>I build SaaS products end to end</h1>
+        <p>
+          I'm {site.name}, a full stack developer in Bengaluru. Come down through the stack, from production to the
+          first line of code.
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#projects">Skip to projects</a>
+          <a class="btn" href={site.resume}>Download résumé</a>
+        </div>
+      </div>
+    </div>
+    {
+      stops.map((s, i) => (
+        <div class="caption" data-caption={i + 1}>
+          <img class="still" {...photo(s.photo)} alt="" loading="lazy" />
+          {s.pins && (
+            <ul class="pins" aria-label={`${s.nav} tools`}>
+              {s.pins.map(([name, x, y]) => {
+                const mark = brandMark(name);
+                return (
+                <li data-x={x} data-y={y}>
+                  <button type="button" data-go={slugify(name)}>
+                    {mark && (
+                      <svg viewBox="0 0 24 24" aria-hidden="true" fill={mark.colour}>
+                        <path d={mark.path} />
+                      </svg>
+                    )}
+                    {name}
+                    <small>{toolUses[name]}</small>
+                  </button>
+                </li>
+                );
+              })}
+            </ul>
+          )}
+          <div class="wrap">
+            <div class="copy">
+              <h2>{s.title}</h2>
+              <p>{s.text}</p>
+              {s.link && (
+                <a class="more" href={s.link.href}>
+                  {s.link.label}
+                </a>
+              )}
+            </div>
+          </div>
+          {s.Board && <s.Board />}
+        </div>
+      ))
+    }
+    <nav class="stops" aria-label="Parts of the introduction">
+      <button type="button" data-stop="0" aria-current="true"><span>Start</span></button>
+      {stops.map((s, i) => <button type="button" data-stop={i + 1}><span>{s.nav}</span></button>)}
+      <button type="button" data-stop="5"><span>Projects</span></button>
+    </nav>
+  </div>
+</section>
+<slot />
+
+<script is:inline>
+  (function () {
+    // "live" turns on the pinned flight. Decided before first paint to avoid a jump.
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    try {
+      if (document.createElement("canvas").getContext("webgl2")) document.documentElement.classList.add("live");
+    } catch (e) {}
+  })();
+</script>
+
+<script>
+  import gsap from "gsap";
+  import { ScrollTrigger } from "gsap/ScrollTrigger";
+  import type { Flight } from "../scene/flight";
+
+  gsap.registerPlugin(ScrollTrigger);
+  const root = document.documentElement;
+  const journey = document.querySelector<HTMLElement>(".journey")!;
+  const stage = journey.querySelector<HTMLElement>(".stage")!;
+  const canvas = document.querySelector<HTMLCanvasElement>("#flight")!;
+  const ide = document.querySelector<HTMLElement>("#ide")!;
+  const state = { stop: 0 };
+  let flight: Flight | undefined;
+  let onScreen = true;
+  let arrived = 0;
+  let jumpTo = (_stop: number) => {};
+
+  function run() {
+    if (!flight) return;
+    const covered = state.stop > 4.995 && stage.contains(ide);
+    if (onScreen && !covered && !document.hidden) flight.start();
+    else flight.halt();
+  }
+
+  /* pins follow their place in the photo */
+  const pins = gsap.utils.toArray<HTMLElement>(".pins li").map((el) => ({
+    el,
+    shot: Number(el.closest<HTMLElement>("[data-caption]")!.dataset.caption),
+    at: [Number(el.dataset.x), Number(el.dataset.y)] as [number, number],
+    width: 0,
+  }));
+  function placePins(flight: Flight) {
+    for (const p of pins) {
+      if (Math.abs(state.stop - p.shot) > 0.5) continue;
+      const [x, y] = flight.project(p.shot, p.at);
+      p.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      // Screens differ in shape: leave out pins that would meet the text, the header or the edges.
+      p.width ||= (p.el.firstElementChild as HTMLElement).offsetWidth;
+      const clear = x > innerWidth * 0.43 && x + p.width < innerWidth - 60 && y > 84 && y < innerHeight - 40;
+      p.el.style.visibility = clear ? "" : "hidden";
+    }
+  }
+
+  const mm = gsap.matchMedia();
+  function direct() {
+    mm.add({ wide: "(min-width: 961px) and (min-height: 600px)", all: "(min-width: 1px)" }, (ctx) => {
+      const wide = !!ctx.conditions!.wide;
+      if (wide) stage.append(ide);
+      root.classList.toggle("docked", wide);
+
+      const captions = gsap.utils.toArray<HTMLElement>("[data-caption]");
+      const buttons = gsap.utils.toArray<HTMLButtonElement>("[data-stop]");
+      gsap.set(captions.slice(1), { autoAlpha: 0 });
+      const tl = gsap.timeline({
+        defaults: { ease: "none" },
+        scrollTrigger: { trigger: journey, start: "top top", end: "bottom bottom", scrub: 0.9 },
+        onUpdate() {
+          if (flight) flight.stop = state.stop;
+          const here = Math.round(state.stop);
+          buttons.forEach((b, i) => (i === here ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current")));
+          if (here !== arrived) document.dispatchEvent(new CustomEvent("flightstop", { detail: (arrived = here) }));
+          root.classList.toggle("landed", state.stop > 4.9 && wide);
+          run();
+        },
+      });
+      // Hold at each stop with a slow push, then travel to the next.
+      tl.addLabel("s0", 0).to(captions[0], { autoAlpha: 0, duration: 0.4 }, 0.15);
+      let t = 0.1;
+      for (let i = 1; i <= 4; i++) {
+        tl.to(state, { stop: i - 0.03, duration: 1.3, ease: "sine.inOut" }, t);
+        t += 1.3;
+        const lines = captions[i].querySelectorAll(".copy > *");
+        const marks = captions[i].querySelectorAll(".pins li > *");
+        tl.to(captions[i], { autoAlpha: 1, duration: 0.3 }, t - 0.3);
+        tl.fromTo(lines, { y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, stagger: 0.06, ease: "power2.out" }, t - 0.25);
+        if (marks.length) tl.fromTo(marks, { opacity: 0 }, { opacity: 1, duration: 0.2, stagger: 0.03 }, t - 0.1);
+        const board = captions[i].querySelector("[data-board]");
+        // Diagrams arrive and leave with the camera.
+        if (board) {
+          tl.fromTo(board, { scale: 0.86, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.35, ease: "power2.out" }, t - 0.3);
+          tl.to(board, { scale: 1.18, duration: 0.3, ease: "power1.in" }, t + 0.62);
+        }
+        tl.addLabel(`s${i}`, t + 0.3);
+        tl.to(state, { stop: i + 0.04, duration: 0.8 }, t);
+        t += 0.8;
+        tl.to(captions[i], { autoAlpha: 0, duration: 0.25 }, t - 0.15);
+      }
+      tl.to(state, { stop: 5, duration: 1.4, ease: "sine.inOut" }, t);
+      tl.to(".stops", { autoAlpha: 0, duration: 0.3 }, t + 0.8);
+      t += 1.4;
+      if (wide) {
+        tl.fromTo(ide, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.25 }, t - 0.2);
+        t += 0.06;
+      }
+      tl.addLabel("s5", t + 0.1).to({}, { duration: wide ? 0.4 : 0.1 }, t);
+
+      jumpTo = (n) => {
+        // Without the docked editor, the projects start below the flight.
+        if (n === 5 && !wide) return document.querySelector("#projects")!.scrollIntoView({ behavior: "smooth" });
+        const st = tl.scrollTrigger!;
+        scrollTo({ top: st.start + ((st.end - st.start) * tl.labels[`s${n}`]) / tl.duration() + 1, behavior: "smooth" });
+      };
+      return () => {
+        if (stage.contains(ide)) journey.after(ide);
+        root.classList.remove("docked", "landed");
+      };
+    });
+  }
+  stage.addEventListener("click", (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("[data-stop], [data-go]");
+    if (!b) return;
+    if (b.dataset.stop) return jumpTo(Number(b.dataset.stop));
+    // A tool pin opens that tool in the editor.
+    ide.querySelector<HTMLElement>(`.side [data-tool="${b.dataset.go}"]`)?.click();
+    if (root.classList.contains("live")) jumpTo(5);
+    else document.querySelector("#projects")!.scrollIntoView();
+  });
+
+  async function load() {
+    const small = innerWidth < 961;
+    try {
+      const [{ createFlight }] = await Promise.all([import("../scene/flight"), document.fonts.load('500 40px "Geist Mono Variable"')]);
+      flight = await createFlight(canvas, small, state.stop, placePins);
+    } catch (error) {
+      console.error(error);
+      // Fall back to the stacked version.
+      root.classList.remove("live");
+      mm.revert();
+      return;
+    }
+    flight.stop = state.stop;
+    flight.setSnow(root.dataset.snow !== "off");
+    canvas.classList.add("ready");
+    run();
+
+    let width = innerWidth;
+    new ResizeObserver(() => {
+      // Phones resize as the address bar moves; only react to real changes.
+      if (small && innerWidth === width) return;
+      width = innerWidth;
+      flight!.resize();
+    }).observe(canvas);
+    addEventListener("snowchange", () => flight!.setSnow(root.dataset.snow !== "off"));
+    new IntersectionObserver(([e]) => {
+      onScreen = e.isIntersecting;
+      run();
+    }).observe(stage);
+    document.addEventListener("visibilitychange", run);
+    addEventListener("pointermove", (e) => flight!.point(e.clientX, e.clientY - stage.getBoundingClientRect().top), { passive: true });
+    stage.addEventListener("pointerdown", () => flight!.gust());
+  }
+  if (root.classList.contains("live")) {
+    direct();
+    load();
+  }
+</script>
+
+<style>
+  .journey {
+    /* Always night here, whichever theme the rest of the site uses. */
+    --ink: #f4f7ff;
+    --accent: #ffb066;
+    --accent-hover: #ffc48c;
+    --accent-ink: #1d1206;
+    --glass: rgb(20 32 66 / 0.62);
+    --tint: rgb(44 62 112 / 0.8);
+    --line: transparent;
+    position: relative;
+    background: #0a1328;
+    color: var(--ink);
+  }
+  .anchor {
+    position: absolute;
+    bottom: var(--header);
+  }
+  :global(.docked) .anchor {
+    bottom: 0;
+    height: 100svh;
+  }
+  canvas,
+  .poster,
+  .still {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  canvas {
+    display: none;
+    opacity: 0;
+    transition: opacity 700ms;
+  }
+  canvas.ready {
+    opacity: 1;
+  }
+  .poster {
+    height: 100svh;
+  }
+  .still {
+    z-index: -1;
+    filter: brightness(0.75);
+  }
+  .caption {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    min-height: 100svh;
+    padding-block: var(--s8);
+  }
+  .caption .wrap {
+    position: relative;
+  }
+  .caption::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(90deg, rgb(5 10 26 / 0.92), rgb(5 10 26 / 0.8) 30%, transparent 60%);
+    pointer-events: none;
+  }
+  .hero {
+    align-items: flex-end;
+    padding-bottom: clamp(48px, 10vh, 104px);
+  }
+  .hero::before {
+    background: linear-gradient(20deg, rgb(5 10 26 / 0.8), rgb(5 10 26 / 0.35) 45%, transparent 70%);
+  }
+  .hero h1 {
+    max-width: 12ch;
+    font-size: clamp(3rem, 8.2vw, 7.75rem);
+    line-height: 0.95;
+    letter-spacing: -0.045em;
+  }
+  .hero p {
+    margin-top: var(--s5);
+    max-width: 33rem;
+    font-size: 1.1875rem;
+    line-height: 1.5;
+  }
+  .hero .actions {
+    margin-top: var(--s6);
+  }
+  .hero .btn:not(.btn-primary) {
+    background: var(--glass);
+  }
+  .copy {
+    max-width: min(30rem, 100%);
+  }
+  .copy h2 {
+    font-size: clamp(2.5rem, 4.8vw, 4.25rem);
+    line-height: 1;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .copy p {
+    margin-top: var(--s5);
+    max-width: 26rem;
+    font-size: 1.125rem;
+    line-height: 1.55;
+  }
+  .more {
+    display: inline-block;
+    margin-top: var(--s5);
+    padding-bottom: 3px;
+    border-bottom: 2px solid var(--accent);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .more:hover {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .stops,
+  .pins {
+    display: none;
+  }
+  .caption :global(.board) {
+    --muted: #a9b9dc;
+    position: absolute;
+    top: calc(50% + var(--header) / 2);
+    left: calc(max(24px, (100vw - var(--width)) / 2) + min(30rem, 36vw) + 56px);
+    right: 72px;
+    max-width: var(--fit, 860px);
+    translate: 0 -50%;
+  }
+  :global(.live) .caption :global(.board) {
+    pointer-events: auto;
+  }
+
+  /* Live: everything shares one pinned screen. */
+  :global(.live) .journey {
+    height: 1000vh;
+  }
+  :global(.live) .stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+    touch-action: pan-y;
+  }
+  :global(.live) canvas {
+    display: block;
+  }
+  /* Shade behind the header. */
+  :global(.live) .stage::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: 150px;
+    background: linear-gradient(rgb(5 10 26 / 0.62), rgb(5 10 26 / 0.44) 30%, rgb(5 10 26 / 0.16) 65%, transparent);
+    pointer-events: none;
+  }
+  :global(.live) .still {
+    display: none;
+  }
+  :global(.live) .caption {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+    pointer-events: none;
+  }
+  :global(.live) .caption:not(.hero) {
+    visibility: hidden;
+  }
+  :global(.live) .caption :is(a, button) {
+    pointer-events: auto;
+  }
+  :global(.live) .copy {
+    max-width: min(30rem, 36vw);
+  }
+
+  @media (min-width: 961px) {
+    :global(.live) .pins {
+      display: block;
+      position: absolute;
+      inset: 0;
+    }
+    .pins li {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+    }
+    .pins li:is(:hover, :focus-within) {
+      z-index: 2;
+    }
+    .pins button {
+      position: absolute;
+      left: -19px;
+      top: -17px;
+      min-height: 34px;
+      padding: 7px 13px 7px 34px;
+      border: 0;
+      border-radius: 17px;
+      background: rgb(22 35 74 / 0.94);
+      color: var(--ink);
+      font: 500 0.875rem/20px var(--sans);
+      text-align: left;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 200ms;
+    }
+    .pins svg {
+      position: absolute;
+      left: 11px;
+      top: 9px;
+      width: 16px;
+    }
+    /* A dot for tools without a brand mark. */
+    .pins button:not(:has(svg))::before {
+      content: "";
+      position: absolute;
+      left: 15px;
+      top: 13px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px 3px rgb(255 176 102 / 0.55);
+    }
+    /* Details open in their own card above the pin, so the pin keeps its size. */
+    .pins small {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 8px);
+      width: max-content;
+      max-width: 17rem;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #f4f7ff;
+      color: #12203a;
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: 1.4;
+      white-space: normal;
+      opacity: 0;
+      translate: 0 6px;
+      pointer-events: none;
+      transition: opacity 160ms, translate 160ms;
+    }
+    .pins button:is(:hover, :focus-visible) {
+      background: #2b4080;
+    }
+    .pins button:is(:hover, :focus-visible) small {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  :global(.live) .stops {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+  }
+  .stops button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: 500 0.875rem/1 var(--sans);
+    cursor: pointer;
+  }
+  .stops span {
+    position: absolute;
+    right: 100%;
+    padding: 8px 11px;
+    border-radius: 16px;
+    background: var(--glass);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms;
+  }
+  .stops:is(:hover, :has(:focus-visible)) span {
+    opacity: 1;
+  }
+  .stops button::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ink);
+    opacity: 0.55;
+    transition: scale 200ms, background 200ms, opacity 200ms;
+  }
+  .stops button:hover::after {
+    opacity: 1;
+  }
+  .stops button[aria-current]::after {
+    background: var(--accent);
+    scale: 1.6;
+    opacity: 1;
+  }
+
+  @media (max-width: 960px) {
+    :global(.live) .journey {
+      height: 820vh;
+    }
+    .caption {
+      align-items: flex-end;
+      padding-bottom: 84px;
+    }
+    .caption::before,
+    .hero::before {
+      background: linear-gradient(0deg, rgb(5 10 26 / 0.92), rgb(5 10 26 / 0.74) 38%, transparent 76%);
+    }
+    .poster {
+      object-position: 76% 50%;
+    }
+    :global(.live) .copy {
+      max-width: 32rem;
+    }
+    .caption :global(.board) {
+      top: calc(var(--header) + 14px);
+      left: 20px;
+      right: 20px;
+      max-width: none;
+      translate: none;
+    }
+    .copy p {
+      margin-top: var(--s4);
+      font-size: 1rem;
+    }
+    .more {
+      margin-top: var(--s4);
+    }
+    .hero p {
+      font-size: 1.0625rem;
+    }
+    :global(.live) .stops {
+      inset: auto 0 16px;
+      translate: none;
+      display: flex;
+      justify-content: center;
+    }
+    .stops button {
+      width: 44px;
+      height: 44px;
+    }
+    .stops span {
+      width: 1px;
+      padding: 0;
+      overflow: hidden;
+      opacity: 0 !important;
+    }
+  }
+</style>

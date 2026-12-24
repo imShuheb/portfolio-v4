@@ -1,31 +1,35 @@
 ---
 import Base from "../../layouts/Base.astro";
+import PhotoHead from "../../components/PhotoHead.astro";
+import { experience } from "../../data/site";
+
+const contributions = experience[0].points!;
 
 const layers = [
   {
     name: "Applications",
     note: "Web applications",
-    items: ["React", "Next.js", "TypeScript", "Redux Toolkit", "React Query", "Tailwind CSS"],
+    items: ["React", "Next.js", "TypeScript", "Redux Toolkit", "Tailwind CSS"],
   },
   {
     name: "Access",
     note: "Every request",
-    items: ["JWT authentication", "Role-based access control", "Tenant-level data isolation"],
+    items: ["API gateway", "Sessions and JWT", "Tenant pinning", "Permission groups", "Rate limits"],
   },
   {
     name: "Services",
-    note: "Microservices",
-    items: ["CMS", "CRM", "LMS", "Billing", "Payments", "Ticketing", "Notifications", "Scheduling"],
+    note: "Node.js and Express",
+    items: ["CMS", "CRM", "LMS", "Live classes", "Payments", "Billing", "Ticketing", "Notifications", "Web chat", "Media"],
   },
   {
     name: "Data & messaging",
     note: "Storage, cache, queues",
-    items: ["PostgreSQL", "MongoDB", "Redis", "RabbitMQ"],
+    items: ["A MongoDB database per customer", "PostgreSQL", "Redis", "RabbitMQ", "OpenSearch"],
   },
   {
     name: "Delivery",
     note: "Build, deploy, observe",
-    items: ["Docker", "Kubernetes", "Helm", "AWS", "GitHub Actions", "Jenkins", "OpenTelemetry"],
+    items: ["Docker", "Kubernetes", "Helm", "Terraform", "DigitalOcean", "Cloudflare", "GitHub Actions"],
   },
 ];
 
@@ -35,26 +39,26 @@ const areas = [
     points: [
       "Develop and maintain web applications in React, Next.js, JavaScript and TypeScript.",
       "Build reusable UI components and frontend modules shared across several applications.",
-      "Build responsive, data-driven interfaces with Redux Toolkit, React Query and Tailwind CSS.",
+      "Build responsive, data-driven interfaces with Redux Toolkit and Tailwind CSS.",
       "Improve performance through code splitting, lazy loading and caching.",
     ],
   },
   {
     title: "Backend engineering",
     points: [
-      "Design and build REST APIs and services with Node.js, NestJS, Express and Fastify.",
+      "Design and build REST APIs and services with Node.js, Express and TypeScript.",
       "Work with PostgreSQL, MongoDB and Redis for storage, querying and caching.",
       "Implement service-to-service communication and asynchronous workflows with RabbitMQ.",
-      "Build authentication, role-based access control and tenant-level data isolation.",
+      "Build sign-in, permission groups and the checks that keep each customer's data apart.",
     ],
   },
   {
     title: "Cloud and DevOps",
     points: [
       "Containerise applications with Docker and deploy them on Kubernetes with Helm.",
-      "Work with AWS infrastructure and deployment environments.",
-      "Build and maintain CI/CD pipelines with GitHub Actions and Jenkins.",
-      "Investigate production issues with logs and distributed tracing.",
+      "Run the platform on DigitalOcean, with media and video served from Cloudflare's edge.",
+      "Build and maintain the CI/CD pipelines in GitHub Actions, with rolling deploys.",
+      "Investigate production issues with logs, metrics and slow query reports.",
     ],
   },
   {
@@ -67,77 +71,78 @@ const areas = [
     ],
   },
 ];
-
-const contributions = [
-  "Contributed to modules across the platform, including CMS, CRM, LMS, billing and ticketing.",
-  "Helped build and maintain the platform's backend services and frontend applications.",
-  "Improved page load performance with code splitting, lazy loading and caching.",
-  "Contributed to CI/CD improvements that reduced release time.",
-  "Worked on platform security: JWT authentication, RBAC and tenant data isolation.",
-];
 ---
 
 <Base
   title="SkillDeck case study"
   description="How I work on SkillDeck at Kandra Digitals, a multi-tenant SaaS platform, across frontend, backend and DevOps."
 >
-  <section class="wrap head">
-    <p class="label">Case study · Kandra Digitals · October 2022 – Present</p>
+  <PhotoHead photo="stack" focus="60% 50%" tint="72%">
     <h1>SkillDeck</h1>
     <p class="lead">
-      A multi-tenant SaaS platform that runs a business's website, customers, courses, billing and support in one
-      ecosystem. I have worked on it as a full stack developer since 2022.
+      A multi-tenant SaaS platform that runs a business's website, leads, courses, live classes, payments and
+      support in one place. I have worked on it as a full stack developer since 2022.
     </p>
     <dl class="meta">
-      <div><dt class="label">Role</dt><dd>Full Stack Developer</dd></div>
-      <div><dt class="label">Where</dt><dd>Bengaluru, India</dd></div>
-      <div><dt class="label">Scope</dt><dd>Frontend, backend, cloud and DevOps</dd></div>
+      <div><dt>Role</dt><dd>Full Stack Developer</dd></div>
+      <div><dt>Where</dt><dd>Kandra Digitals, Bengaluru, India</dd></div>
+      <div><dt>When</dt><dd>October 2022 – Present</dd></div>
+      <div><dt>Scope</dt><dd>Frontend, backend, cloud and DevOps</dd></div>
     </dl>
-  </section>
+  </PhotoHead>
 
   <section class="wrap section dossier">
-    <p class="label"><b>01</b> — The platform</p>
+    <h2>One platform, many businesses</h2>
     <div class="stack">
-      <h2>One platform, many businesses</h2>
       <div class="prose">
         <p>
           SkillDeck is built for businesses that would otherwise stitch together a website builder, a CRM, a learning
-          system, a billing tool and a help desk. Each customer is a tenant: they share the same services, and their
-          data stays separate.
+          system, a billing tool and a help desk. Customers share the same services, but each one gets a database of
+          its own for its content, leads and courses.
         </p>
         <p>
-          It is built as a set of microservices behind several frontend applications. Modules cover CMS, CRM, LMS,
-          billing, payments, ticketing, notifications and scheduling.
+          A customer can use its own domain, branding and payment gateway, such as Razorpay or Stripe. When a payment
+          is confirmed, the learner is enrolled and gets the welcome message without anyone doing it by hand.
         </p>
       </div>
     </div>
   </section>
 
-  <section class="wrap section dossier">
-    <p class="label"><b>02</b> — Architecture</p>
-    <div class="stack">
-      <h2>How it fits together</h2>
-      <p class="muted prose">A simplified view of the layers I work in, top to bottom.</p>
-      <ol class="diagram" aria-label="Platform layers">
-        {
-          layers.map((l) => (
-            <li>
-              <div class="layer-name">
-                <strong>{l.name}</strong>
-                <span>{l.note}</span>
-              </div>
-              <ul class="chips">
-                {l.items.map((i) => <li class="chip">{i}</li>)}
-              </ul>
-            </li>
-          ))
-        }
-      </ol>
+  <section class="arch">
+    <div class="hold">
+      <div class="wrap arch-grid">
+        <div>
+          <h2>How it fits together</h2>
+          <p>
+            A simplified view of the layers I work in. Every request comes through one gateway, which checks who is asking and pins them to their own account before any service sees it.
+          </p>
+        </div>
+        <div class="tower">
+          <ol class="layers" aria-label="Platform layers, top to bottom">
+            {
+              layers.map((l) => (
+                <li>
+                  <div class="layer-name">
+                    <strong>{l.name}</strong>
+                    <span>{l.note}</span>
+                  </div>
+                  <ul>
+                    {l.items.map((i) => (
+                      <li>{i}</li>
+                    ))}
+                  </ul>
+                </li>
+              ))
+            }
+          </ol>
+          <span class="request" aria-hidden="true"><i class="trail"></i><i class="packet"></i></span>
+        </div>
+      </div>
     </div>
   </section>
 
   <section class="wrap section dossier">
-    <p class="label"><b>03</b> — What I work on</p>
+    <h2>What I work on</h2>
     <div class="areas">
       {
         areas.map((a) => (
@@ -153,9 +158,8 @@ const contributions = [
   </section>
 
   <section class="wrap section dossier">
-    <p class="label"><b>04</b> — Key contributions</p>
+    <h2>What I have contributed</h2>
     <div class="stack">
-      <h2>What I have contributed</h2>
       <ul class="ticks">
         {contributions.map((c) => <li>{c}</li>)}
       </ul>
@@ -163,97 +167,229 @@ const contributions = [
   </section>
 
   <section class="wrap section next">
-    <a class="quiet" href="/projects">Next: projects I built outside work →</a>
+    <a class="next-link display" href="/projects">See the projects I built outside work</a>
   </section>
 </Base>
 
+<script>
+  import gsap from "gsap";
+  import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+  gsap.registerPlugin(ScrollTrigger);
+
+  // Same condition as the .arch media query below: only then is the section tall enough to scrub.
+  gsap.matchMedia().add("(min-width: 961px) and (min-height: 680px) and (prefers-reduced-motion: no-preference)", () => {
+    const tower = document.querySelector<HTMLElement>(".tower")!;
+    const slabs = gsap.utils.toArray<HTMLElement>(".layers > li");
+    const tl = gsap.timeline({
+      defaults: { ease: "none" },
+      scrollTrigger: { trigger: ".arch", start: "top 35%", end: "bottom bottom", scrub: 0.6, invalidateOnRefresh: true },
+    });
+
+    // Foundations first: each layer settles into place above the one before it.
+    [...slabs].reverse().forEach((slab, i) => {
+      tl.fromTo(slab, { y: -36, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.9, ease: "power3.out" }, i * 0.55);
+    });
+
+    // Then one request runs from the top layer to the bottom, and each layer lights while it is there.
+    const start = tl.duration() + 0.2;
+    const run = 3.4;
+    const step = run / slabs.length;
+    tl.set(".request", { autoAlpha: 1 }, start);
+    tl.fromTo(".trail", { scaleY: 0 }, { scaleY: 1, duration: run }, start);
+    tl.fromTo(".packet", { y: 0 }, { y: () => tower.offsetHeight, duration: run }, start);
+    slabs.forEach((slab, i) => {
+      tl.fromTo(slab, { "--lit": 0 }, { "--lit": 1, duration: step * 0.35 }, start + step * i);
+      if (i < slabs.length - 1) tl.to(slab, { "--lit": 0, duration: step * 0.5 }, start + step * (i + 1));
+    });
+    tl.to({}, { duration: 0.4 });
+  });
+</script>
+
 <style>
-  .head {
-    padding-block: var(--s8);
-  }
-  .head h1 {
-    margin-top: var(--s5);
-  }
-  .head .lead {
+  .lead {
     margin-top: var(--s5);
   }
   .meta {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
     gap: var(--s5);
     margin-top: var(--s7);
-    padding-top: var(--s5);
-    border-top: 1px solid var(--line);
+  }
+  .meta dt {
+    color: var(--muted);
+    font-size: 0.9375rem;
   }
   .meta dd {
-    margin-top: var(--s1);
-  }
-
-
-  .diagram {
-    border: 1px solid var(--line);
-    border-radius: var(--r2);
-    background: var(--surface);
-    overflow: hidden;
-  }
-  .diagram > li {
-    display: grid;
-    grid-template-columns: 200px minmax(0, 1fr);
-    gap: var(--s5);
-    align-items: center;
-    padding: var(--s5);
-  }
-  .diagram > li + li {
-    border-top: 1px solid var(--line);
-  }
-  .layer-name strong {
-    display: block;
     font-weight: 500;
   }
+  .dossier > h2,
+  .arch h2 {
+    font-size: 1.625rem;
+    line-height: 1.15;
+  }
+
+  /* A night section in both themes: one family of blues, amber only for the request. */
+  .arch {
+    padding-block: var(--s8);
+    background: #0a1228;
+    color: #e9f0fb;
+  }
+  .arch-grid {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: var(--s7);
+  }
+  .arch p {
+    margin-top: var(--s3);
+    color: #a9b8d6;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+  .tower {
+    position: relative;
+  }
+  .layers {
+    display: grid;
+    gap: 8px;
+  }
+  .layers > li {
+    --lit: 0;
+    --edge: color-mix(in srgb, #ffb066 calc(var(--lit) * 100%), rgb(168 194 245 / 0.2));
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: var(--s8);
+    align-items: center;
+    min-height: 100px;
+    padding: 18px var(--s6);
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    background: var(--depth);
+  }
+  .layers > li:nth-child(1) { --depth: #1f3563; }
+  .layers > li:nth-child(2) { --depth: #1b2e58; }
+  .layers > li:nth-child(3) { --depth: #17284d; }
+  .layers > li:nth-child(4) { --depth: #132242; }
+  .layers > li:nth-child(5) { --depth: #101c38; }
+  .layer-name strong {
+    display: block;
+    font: 600 1.25rem/1.2 var(--display);
+    color: color-mix(in srgb, #ffb066 calc(var(--lit) * 100%), #ffffff);
+  }
   .layer-name span {
-    font-family: var(--mono);
-    font-size: 0.75rem;
-    color: var(--muted);
+    color: #a9b8d6;
+    font-size: 0.875rem;
+  }
+  .layers ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 22px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  /* The request travels in the gap between names and tools. */
+  .request {
+    position: absolute;
+    inset: 0 auto 0 248px;
+    width: 1px;
+  }
+  .trail {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgb(255 176 102 / 0.25), rgb(255 176 102 / 0.8));
+    transform-origin: top;
+  }
+  .packet {
+    position: absolute;
+    top: -4px;
+    left: -4px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ffc48c;
+    box-shadow: 0 0 16px 3px rgb(255 176 102 / 0.55);
+    visibility: hidden;
   }
 
   .areas {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--s7) var(--s7);
+    gap: var(--s7);
   }
   .areas .ticks li {
     font-size: 0.9375rem;
-    color: var(--muted);
+  }
+  .next {
+    padding-block: var(--s8);
+  }
+  .next-link {
+    display: inline-block;
+    max-width: 16ch;
+    font-size: clamp(2rem, 5vw, 3.75rem);
+    line-height: 1.05;
+    color: var(--ink);
+  }
+  .next-link:hover {
+    color: var(--accent);
+    text-decoration: none;
   }
 
-  .next {
-    padding-block: var(--s7);
+  /* Room to scroll while the layers assemble. Without JavaScript the tower just stands there. */
+  @media (min-width: 961px) and (min-height: 680px) and (prefers-reduced-motion: no-preference) {
+    :global(.js) .arch {
+      height: 330vh;
+      padding: 0;
+    }
+    :global(.js) .request {
+      visibility: hidden;
+    }
+    :global(.js) .packet {
+      visibility: inherit;
+    }
+    :global(.js) .hold {
+      position: sticky;
+      top: 0;
+      display: grid;
+      align-items: center;
+      height: 100vh;
+      padding-top: 40px;
+      overflow: clip;
+    }
   }
 
   @media (max-width: 960px) {
-    .head {
-      padding-block: var(--s7);
+    .arch-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s6);
+    }
+    .arch p {
+      max-width: var(--measure);
+    }
+    .meta {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (max-width: 640px) {
-    .head {
-      padding-block: var(--s6) var(--s7);
+    .request {
+      display: none;
     }
     .meta,
     .areas {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .meta {
       gap: var(--s4);
       margin-top: var(--s6);
     }
-    .areas {
-      gap: var(--s7);
+    .arch {
+      padding-block: var(--s7);
     }
-    .diagram > li {
-      grid-template-columns: 1fr;
-      gap: var(--s3);
-      padding: var(--s4);
+    .layers > li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s2);
+      min-height: 0;
+      padding: 16px;
     }
   }
 </style>

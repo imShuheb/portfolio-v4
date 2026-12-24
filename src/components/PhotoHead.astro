@@ -1,0 +1,70 @@
+---
+// Page header on a full-width photograph. The photo is a night scene in both themes,
+// so everything placed on it uses the night colours.
+interface Props {
+  /** File name in public/photos, without the size or extension. */
+  photo: string;
+  /** Which part of the photo to keep when it is cropped. */
+  focus?: string;
+  /** How far up the dark tint stays strong on phones. Raise it when there is more text. */
+  tint?: string;
+}
+const { photo, focus = "center", tint = "38%" } = Astro.props;
+---
+
+<section class="photo-head" style={`--reach:${tint}`}>
+  <img
+    src={`/photos/${photo}.webp`}
+    srcset={`/photos/${photo}-1280.webp 1280w, /photos/${photo}.webp 2560w`}
+    sizes="(max-aspect-ratio: 1/1) 110vh, 100vw"
+    alt=""
+    fetchpriority="high"
+    style={`object-position:${focus}`}
+  />
+  <div class="wrap">
+    <slot />
+  </div>
+</section>
+
+<style>
+  .photo-head {
+    --ink: #ffffff;
+    --muted: #cfdbf0;
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: flex-end;
+    min-height: 80vh;
+    min-height: 80svh;
+    padding-block: var(--s8) clamp(32px, 6vh, 64px);
+    overflow: hidden;
+    background: #0a1228;
+    color: var(--ink);
+  }
+  img {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* Dusk settling from the bottom left, where the text sits. */
+  .photo-head::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(0deg, rgb(6 12 30 / 0.94) 0%, rgb(6 12 30 / 0.8) 32%, rgb(6 12 30 / 0.2) 72%, rgb(6 12 30 / 0) 100%),
+      linear-gradient(90deg, rgb(6 12 30 / 0.5) 0%, rgb(6 12 30 / 0.24) 45%, transparent 75%);
+  }
+  .photo-head + :global(.section) {
+    border-top: 0;
+  }
+  @media (max-width: 640px) {
+    .photo-head::after {
+      background: linear-gradient(0deg, rgb(6 12 30 / 0.95) 0%, rgb(6 12 30 / 0.82) var(--reach), rgb(6 12 30 / 0.15) 100%);
+    }
+  }
+</style>

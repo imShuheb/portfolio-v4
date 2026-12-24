@@ -2,6 +2,9 @@
 import Thumb from "../../components/Thumb.astro";
 import Base from "../../layouts/Base.astro";
 import { projects } from "../../data/projects";
+
+const lead = projects.slice(0, 4);
+const rest = projects.slice(4);
 ---
 
 <Base
@@ -9,32 +12,56 @@ import { projects } from "../../data/projects";
   description="Products, client work and open source I have built, each with a short case study."
 >
   <section class="wrap head">
-    <p class="label">Projects</p>
-    <h1>Things I've built.</h1>
+    <h1>Things I've built</h1>
     <p class="lead">
       Products, client work and open source. Each one has a short case study: the problem, what it does and how
       it's built.
     </p>
   </section>
 
-  <section class="wrap list">
-    <div class="rows">
-      {
-        projects.map((p, i) => (
-          <a class="row" href={`/projects/${p.slug}`}>
-            <span class="num">{String(i + 1).padStart(2, "0")}</span>
+  <ul class="features">
+    {
+      lead.map((p, i) => (
+        <li>
+          <a class="feature" href={`/projects/${p.slug}`}>
+            <div class="picture">
+              <Thumb project={p} eager={i === 0} sizes="(max-width: 640px) 100vw, 800px" />
+            </div>
             <div>
-              <h3>{p.title}</h3>
-              <p>{p.tagline}</p>
-              <p class="mono">
-                {p.kind} · {p.year} · {p.stack.slice(0, 4).join(" · ")}
+              <h2>{p.title}</h2>
+              <p class="tagline">{p.tagline}</p>
+              <p class="facts">
+                {p.kind}, {p.year}
+                <br />
+                {p.stack.slice(0, 4).join(", ")}
               </p>
             </div>
-            <Thumb project={p} />
           </a>
+        </li>
+      ))
+    }
+  </ul>
+
+  <section class="wrap more">
+    <h2>More projects</h2>
+    <ul>
+      {
+        rest.map((p) => (
+          <li>
+            <a class="item" href={`/projects/${p.slug}`}>
+              <div>
+                <h3>{p.title}</h3>
+                <p class="tagline">{p.tagline}</p>
+                <p class="facts">
+                  {p.kind}, {p.year}
+                </p>
+              </div>
+              <Thumb project={p} sizes="168px" />
+            </a>
+          </li>
         ))
       }
-    </div>
+    </ul>
   </section>
 </Base>
 
@@ -42,23 +69,126 @@ import { projects } from "../../data/projects";
   .head {
     padding-block: var(--s8);
   }
-  .head h1 {
-    margin-top: var(--s5);
-  }
   .head .lead {
     margin-top: var(--s5);
   }
-  .list {
+
+  .features {
+    display: grid;
+    gap: clamp(56px, 6.5vw, 96px);
+    width: min(1320px, 100% - 48px);
+    margin-inline: auto;
+  }
+  .feature {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    gap: clamp(24px, 4.5vw, 72px);
+    align-items: center;
+    color: inherit;
+  }
+  li:nth-child(even) > .feature {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
+  }
+  li:nth-child(even) .picture {
+    order: 1;
+  }
+  .feature h2 {
+    font-size: clamp(2.25rem, 4.2vw, 4rem);
+    line-height: 1;
+  }
+  .feature .tagline {
+    margin-top: var(--s4);
+    font-size: 1.1875rem;
+    line-height: 1.5;
+  }
+  .facts {
+    margin-top: var(--s4);
+    color: var(--muted);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+  .feature:hover,
+  .item:hover {
+    color: inherit;
+    text-decoration: none;
+  }
+  .feature:hover h2,
+  .item:hover h3 {
+    color: var(--accent);
+  }
+  .feature:focus-visible,
+  .item:focus-visible {
+    outline-offset: 8px;
+  }
+  h2,
+  h3 {
+    transition: color 150ms;
+  }
+
+  .more {
+    margin-top: clamp(80px, 11vw, 160px);
     padding-bottom: var(--s9);
   }
+  .more ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s6) var(--s8);
+    margin-top: var(--s6);
+  }
+  .item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 168px;
+    gap: var(--s5);
+    align-items: start;
+    color: inherit;
+  }
+  .item h3 {
+    font-weight: 600;
+    font-size: 1.25rem;
+  }
+  .item .tagline {
+    margin-top: var(--s1);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .item .facts {
+    margin-top: var(--s2);
+    font-size: 0.875rem;
+  }
+
   @media (max-width: 960px) {
     .head {
       padding-block: var(--s7);
+    }
+    .more ul {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (max-width: 640px) {
     .head {
       padding-block: var(--s6) var(--s7);
+    }
+    .features {
+      width: calc(100% - 40px);
+    }
+    .feature,
+    li:nth-child(even) > .feature {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s4);
+    }
+    li:nth-child(even) .picture {
+      order: 0;
+    }
+    .feature .tagline {
+      margin-top: var(--s2);
+      font-size: 1.0625rem;
+    }
+    .facts {
+      margin-top: var(--s2);
+    }
+    .item {
+      grid-template-columns: minmax(0, 1fr) 112px;
+      gap: var(--s4);
     }
   }
 </style>

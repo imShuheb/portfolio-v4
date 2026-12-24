@@ -1,88 +1,43 @@
 ---
-// The visual for a project row: a screenshot, a row of phone screens,
-// or a small flow diagram when the project has no screenshot.
+// The cover picture of a project. It carries the project's view-transition name, so it
+// grows into the cover when the project opens. Use it once per project per page.
 import type { Project } from "../data/projects";
 
 interface Props {
   project: Project;
+  /** Width it is shown at, for choosing the file. */
+  sizes: string;
+  eager?: boolean;
+  /** Describe the picture. Leave out where the project's name is right beside it. */
+  described?: boolean;
 }
 
-const { project: p } = Astro.props;
-const first = p.images?.[0];
+const { project: p, sizes, eager = false, described = false } = Astro.props;
+const file = `/shots/covers/${p.slug}`;
 ---
 
-{
-  first && !first.tall ? (
-    <div class="thumb">
-      <img src={first.src} alt="" loading="lazy" />
-    </div>
-  ) : first ? (
-    <div class="thumb phones" aria-hidden="true">
-      {p.images!.slice(0, 3).map((img) => (
-        <img src={img.src} alt="" loading="lazy" />
-      ))}
-    </div>
-  ) : (
-    <div class="thumb flow" aria-hidden="true">
-      {(p.flow ?? [p.title]).map((step, i) => (
-        <b class="step">
-          {i > 0 && <i>→</i>}
-          <span>{step}</span>
-        </b>
-      ))}
-    </div>
-  )
-}
+<img
+  class="thumb"
+  style={`view-transition-name:project-${p.slug}`}
+  src={`${file}.webp`}
+  srcset={`${file}-900.webp 900w, ${file}.webp 1800w`}
+  sizes={sizes}
+  alt={described ? p.cover : ""}
+  width="1800"
+  height="960"
+  loading={eager ? "eager" : "lazy"}
+/>
 
 <style>
-  .phones {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    padding: 12px 12px 0;
-    background: var(--tint);
+  .thumb {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    background: #0a1430;
+    box-shadow: 0 0 0 1px rgb(18 32 58 / 0.07), 0 2px 4px rgb(18 32 58 / 0.05), 0 18px 40px -14px rgb(18 32 58 / 0.24);
   }
-  .phones img {
-    width: 30%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top;
-    border-radius: 6px 6px 0 0;
-    border: 1px solid var(--line);
-    border-bottom: 0;
-  }
-  .flow {
-    display: flex;
-    flex-wrap: wrap;
-    align-content: center;
-    justify-content: center;
-    align-items: center;
-    gap: 6px 4px;
-    padding: 14px;
-    background: var(--tint);
-  }
-  /* Arrow and box stay together, so a line never ends on an arrow. */
-  .flow .step {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-weight: inherit;
-    white-space: nowrap;
-  }
-  .flow span {
-    font-family: var(--mono);
-    font-size: 0.6875rem;
-    line-height: 1;
-    padding: 6px 7px;
-    border: 1px solid var(--line);
-    border-radius: var(--r1);
-    background: var(--surface);
-    color: var(--ink);
-    white-space: nowrap;
-  }
-  .flow i {
-    font-style: normal;
-    font-size: 0.75rem;
-    color: var(--accent);
+  :global([data-theme="dark"]) .thumb {
+    box-shadow: 0 0 0 1px rgb(200 218 255 / 0.16);
   }
 </style>

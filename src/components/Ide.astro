@@ -1,0 +1,733 @@
+---
+// A working editor for browsing the portfolio: files are projects, the Stack view
+// shows where each tool was used, and the terminal takes real commands.
+// Without JavaScript every file is a plain link to its case study.
+import Thumb from "./Thumb.astro";
+import { lookup, hoverColour } from "../data/icons";
+import { projects } from "../data/projects";
+import { site, toolbox } from "../data/site";
+import { slugify, usedIn } from "../data/uses";
+
+const extension: Record<string, string> = { Go: "go", Python: "py", "React Native": "tsx", "Next.js": "tsx" };
+const fileName = (p: (typeof projects)[number]) => `${p.slug}.${extension[p.stack[0]] ?? "ts"}`;
+
+const folders = [
+  { name: "products", kinds: ["Product"] },
+  { name: "client-work", kinds: ["Client", "Freelance"] },
+  { name: "open-source", kinds: ["Open source"] },
+  { name: "community", kinds: ["Community"] },
+].map((f) => ({ ...f, files: projects.filter((p) => f.kinds.includes(p.kind)) }));
+
+const tools = toolbox.flatMap((g) => g.items.map((i) => ({ ...i, id: slugify(i.name), ...usedIn(i.name) })));
+const toolId = (name: string) => tools.find((t) => t.name.toLowerCase() === name.toLowerCase())?.id;
+const first = projects[0];
+---
+
+<section class="ide" id="ide" aria-label="Projects and stack, in an editor">
+  <div class="window">
+    <div class="rail" role="group" aria-label="Views">
+      <button type="button" data-view="files" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h7l5 5v9H8zM15 3v5h5M8 7H4v14h11v-4"></path></svg>
+        Projects
+      </button>
+      <button type="button" data-view="stack" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM4 13h7v7H4zM13 13h7v7h-7zM14 3.5h6.5V10H14z"></path></svg>
+        Stack
+      </button>
+    </div>
+
+    <div class="side">
+      <div data-list="files">
+        {
+          folders.map((f) => (
+            <div class="folder">
+              <h3>{f.name}</h3>
+              <ul>
+                {f.files.map((p) => (
+                  <li>
+                    <a href={`/projects/${p.slug}`} data-open={p.slug} data-file={fileName(p)}>
+                      {fileName(p)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
+      <div data-list="stack" hidden>
+        {
+          toolbox.map((g) => (
+            <div class="folder">
+              <h3>{g.area}</h3>
+              <ul class="tools">
+                {g.items.map((item) => {
+                  const icon = lookup(item.icon);
+                  return (
+                    <li>
+                      <button
+                        type="button"
+                        data-tool={slugify(item.name)}
+                        style={icon ? `--brand:${hoverColour(icon.hex) ?? "var(--ide-text)"}` : undefined}
+                      >
+                        {icon ? (
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d={icon.path} />
+                          </svg>
+                        ) : (
+                          <span class="nub" />
+                        )}
+                        {item.name}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="tabs" id="ide-tabs" role="group" aria-label="Open files"></div>
+      <div class="doc" id="ide-doc">
+        {
+          projects.map((p) => {
+            return (
+              <article data-panel={p.slug} hidden={p !== first}>
+                <div>
+                  <h2>{p.title}</h2>
+                  <p class="tagline">{p.tagline}</p>
+                  <p class="body">{p.solution}</p>
+                  <ul class="uses" aria-label="Built with">
+                    {p.stack.map((s) => (
+                      <li>
+                        {toolId(s) ? (
+                          <button type="button" data-tool={toolId(s)}>
+                            {s}
+                          </button>
+                        ) : (
+                          <span>{s}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <p class="go">
+                    <a class="btn btn-primary" href={`/projects/${p.slug}`}>
+                      Open case study
+                    </a>
+                    {p.links?.[0] && (
+                      <a class="btn" href={p.links[0].href}>
+                        {p.links[0].label}
+                      </a>
+                    )}
+                  </p>
+                </div>
+                <div class="preview">
+                  <Thumb project={p} sizes="(max-width: 640px) 100vw, 620px" described />
+                </div>
+              </article>
+            );
+          })
+        }
+        {
+          tools.map((t) => (
+            <article class="tool" data-panel={`tool-${t.id}`} hidden>
+              <h2>{t.name}</h2>
+              {t.skilldeck || t.projects.length ? (
+                <>
+                  <p class="tagline">Where I've used it</p>
+                  <ul class="where">
+                    {t.skilldeck && (
+                      <li>
+                        <a href="/work/skilldeck">SkillDeck</a>
+                        <span>The multi-tenant SaaS platform I work on at Kandra Digitals</span>
+                      </li>
+                    )}
+                    {t.projects.map((p) => (
+                      <li>
+                        <a href={`/projects/${p.slug}`} data-open={p.slug}>
+                          {p.title}
+                        </a>
+                        <span>{p.tagline}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p class="tagline">Part of my toolbox, but not used in the projects shown here.</p>
+              )}
+            </article>
+          ))
+        }
+      </div>
+      <div class="terminal">
+        <div class="log" id="ide-log" role="log" aria-label="Terminal output" tabindex="0">
+          <p>Type help, or pick a command.</p>
+        </div>
+        <form id="ide-form">
+          <label for="ide-input">$</label>
+          <input id="ide-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Terminal command" />
+          {
+            ["open shortli", "stack redis", "contact"].map((c) => (
+              <button type="button" data-run={c}>
+                {c}
+              </button>
+            ))
+          }
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script
+  type="application/json"
+  id="ide-data"
+  set:html={JSON.stringify({
+    site,
+    tools: tools.map(({ id, name }) => ({ id, name })),
+    files: projects.map(({ slug, title }) => ({ slug, title })),
+  }).replace(/</g, "\\u003c")}
+/>
+
+<script>
+  interface File { slug: string; title: string }
+  interface Tool { id: string; name: string }
+  const { site, tools, files } = JSON.parse(document.getElementById("ide-data")!.textContent!) as {
+    site: Record<"resume" | "email" | "linkedin" | "github", string>;
+    tools: Tool[];
+    files: File[];
+  };
+  const root = document.documentElement;
+  const ide = document.getElementById("ide")!;
+  const doc = document.getElementById("ide-doc")!;
+  const tabs = document.getElementById("ide-tabs")!;
+  const log = document.getElementById("ide-log")!;
+  const input = document.getElementById("ide-input") as HTMLInputElement;
+  const all = (q: string) => [...ide.querySelectorAll<HTMLElement>(q)];
+
+  let open: { id: string; label: string }[] = [];
+  let current = "";
+  const isTool = (id: string) => id.startsWith("tool-");
+
+  function view(name: string) {
+    all("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === name)));
+    all("[data-list]").forEach((l) => (l.hidden = l.dataset.list !== name));
+  }
+  function button(text: string, act: () => void) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = text;
+    b.addEventListener("click", act);
+    return b;
+  }
+  function drawTabs() {
+    tabs.replaceChildren(
+      ...open.map((t, i) => {
+        const tab = document.createElement("span");
+        const go = button(t.label, () => show(t.id, t.label));
+        if (t.id === current) go.setAttribute("aria-current", "true");
+        tab.append(go);
+        if (open.length > 1) {
+          const close = button("×", () => {
+            open = open.filter((o) => o !== t);
+            const next = open[Math.max(0, i - 1)];
+            if (t.id === current) show(next.id, next.label);
+            else drawTabs();
+          });
+          close.className = "close";
+          close.setAttribute("aria-label", `Close ${t.label}`);
+          tab.append(close);
+        }
+        return tab;
+      }),
+    );
+  }
+  function show(id: string, label: string) {
+    current = id;
+    if (!open.some((t) => t.id === id)) open = [...open, { id, label }].slice(-4);
+    all("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== id));
+    all(".side [data-open], .side [data-tool]").forEach((a) => {
+      if (a.dataset.open === id || `tool-${a.dataset.tool}` === id) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    });
+    view(isTool(id) ? "stack" : "files");
+    doc.scrollTop = 0;
+    drawTabs();
+  }
+  const openFile = (slug: string) => show(slug, ide.querySelector<HTMLElement>(`.side [data-open="${slug}"]`)!.dataset.file!);
+  const openTool = (id: string) => show(`tool-${id}`, tools.find((t) => t.id === id)!.name);
+
+  ide.addEventListener("click", (e) => {
+    const el = (e.target as Element).closest<HTMLElement>("[data-open], [data-tool], [data-view], [data-run]");
+    if (!el || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const d = el.dataset;
+    if (d.open) {
+      e.preventDefault();
+      openFile(d.open);
+    } else if (d.tool) openTool(d.tool);
+    else if (d.view === "stack" && !isTool(current)) openTool("react");
+    else if (d.view === "files" && isTool(current)) openFile(files[0].slug);
+    else if (d.run) run(d.run);
+  });
+
+  /* ---------- terminal ---------- */
+  function print(text: string, href?: string) {
+    const p = document.createElement("p");
+    if (href) {
+      const a = document.createElement("a");
+      a.href = href;
+      a.textContent = text;
+      p.append(a);
+    } else p.textContent = text;
+    log.append(p);
+    log.scrollTop = log.scrollHeight;
+  }
+  const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  function match<T>(list: T[], query: string, name: (item: T) => string) {
+    const q = clean(query);
+    if (!q) return undefined;
+    return (
+      list.find((i) => clean(name(i)) === q) ??
+      list.find((i) => clean(name(i)).startsWith(q)) ??
+      list.find((i) => clean(name(i)).includes(q))
+    );
+  }
+  const press = (id: string) => document.getElementById(id)!.click();
+  const commands = new Map<string, (arg: string) => void>([
+    ["help", () => {
+      print("ls               list projects");
+      print("open <project>   open a project");
+      print("stack <tool>     see where I used a tool");
+      print("experience, resume, contact, theme, snow, clear");
+    }],
+    ["ls", () => print(files.map((f) => f.slug).join("  "))],
+    ["open", (arg) => {
+      const f = match(files, arg, (i) => i.slug);
+      if (!f) return print(arg ? `No project called "${arg}". Type ls to list them.` : "Which project? Try: open shortli");
+      openFile(f.slug);
+      print(`Opened ${f.title}`);
+    }],
+    ["stack", (arg) => {
+      const t = match(tools, arg || "react", (i) => i.name);
+      if (!t) return print(`"${arg}" is not in my toolbox.`);
+      openTool(t.id);
+      print(`Showing where I used ${t.name}`);
+    }],
+    ["experience", () => {
+      document.getElementById("experience")!.scrollIntoView();
+      print("Went to experience");
+    }],
+    ["resume", () => print("Download résumé (PDF)", site.resume)],
+    ["contact", () => {
+      print(site.email, `mailto:${site.email}`);
+      print("LinkedIn", site.linkedin);
+      print("GitHub", site.github);
+    }],
+    ["theme", () => {
+      press("theme-toggle");
+      print(root.dataset.theme === "dark" ? "Now it is night" : "Now it is morning");
+    }],
+    ["snow", () => {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return print("Snow stays off because your system asks for reduced motion.");
+      press("snow-toggle");
+      print(root.dataset.snow === "off" ? "Snow stopped" : "Snow is falling");
+    }],
+    ["clear", () => log.replaceChildren()],
+  ]);
+  const past: string[] = [];
+  let at = 0;
+  function run(line: string) {
+    line = line.trim();
+    if (!line) return;
+    past.push(line);
+    at = past.length;
+    print(`$ ${line}`);
+    const [name, ...rest] = line.split(/\s+/);
+    const command = commands.get(name.toLowerCase());
+    if (command) command(rest.join(" "));
+    else print(`No command "${name}". Type help to see them all.`);
+  }
+  document.getElementById("ide-form")!.addEventListener("submit", (e) => {
+    e.preventDefault();
+    run(input.value);
+    input.value = "";
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    at = Math.max(0, Math.min(past.length, at + (e.key === "ArrowUp" ? -1 : 1)));
+    input.value = past[at] ?? "";
+  });
+
+  openFile(files[0].slug);
+</script>
+
+<style>
+  .ide {
+    background: var(--ide-bg);
+    color: var(--ide-text);
+    /* The editor is always dark, so everything inside uses the night colours. */
+    --accent: #ffb066;
+    --accent-hover: #ffc48c;
+    --accent-ink: #1d1206;
+    --ink: var(--ide-text);
+    --line: var(--ide-line);
+    --tint: #1b2a52;
+    --muted: var(--ide-dim);
+    color-scheme: dark;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ide-line) transparent;
+  }
+  .window {
+    display: grid;
+    grid-template-columns: 76px 236px minmax(0, 1fr);
+    min-height: 640px;
+  }
+  :global(.docked) .ide {
+    position: absolute;
+    inset: 0;
+    padding-top: var(--header);
+    visibility: hidden;
+  }
+  :global(.docked) .window {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .rail {
+    background: var(--ide-deep);
+    border-right: 1px solid var(--ide-line);
+    padding-top: var(--s2);
+  }
+  .rail button {
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+    width: 100%;
+    padding: 12px 0;
+    border: 0;
+    border-left: 2px solid transparent;
+    background: none;
+    color: var(--ide-dim);
+    font: 500 0.75rem/1 var(--sans);
+    cursor: pointer;
+  }
+  .rail svg {
+    width: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+  .rail button:hover,
+  .rail button[aria-pressed="true"] {
+    color: var(--ide-text);
+  }
+  .rail button[aria-pressed="true"] {
+    border-left-color: var(--accent);
+  }
+
+  .side {
+    background: var(--ide-deep);
+    border-right: 1px solid var(--ide-line);
+    overflow-y: auto;
+    padding: var(--s4) 0;
+    scrollbar-width: thin;
+  }
+  .folder + .folder {
+    margin-top: var(--s4);
+  }
+  .folder h3 {
+    padding: 4px var(--s4);
+    font: 600 0.8125rem/1.4 var(--sans);
+    letter-spacing: 0;
+    color: var(--ide-dim);
+  }
+  .side li > * {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 6px var(--s4) 6px var(--s5);
+    border: 0;
+    background: none;
+    color: var(--ide-text);
+    font: 400 0.8125rem/1.4 var(--mono);
+    text-align: left;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .side li > :hover {
+    background: #142143;
+  }
+  .side li > [aria-current] {
+    background: #1f3060;
+  }
+  .side .tools button {
+    font-family: var(--sans);
+    font-size: 0.875rem;
+  }
+  .side svg {
+    flex: none;
+    width: 16px;
+    fill: var(--ide-dim);
+  }
+  .nub {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1.5px solid var(--ide-dim);
+  }
+  .side :is(button:hover, [aria-current]) > svg {
+    fill: var(--brand);
+  }
+
+  .main {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tabs {
+    display: flex;
+    min-height: 42px;
+    background: var(--ide-deep);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs :global(span) {
+    display: flex;
+    flex: none;
+    border-right: 1px solid var(--ide-line);
+  }
+  .tabs :global(span:has([aria-current])) {
+    background: var(--ide-bg);
+    box-shadow: inset 0 2px var(--accent);
+  }
+  .tabs :global(button) {
+    border: 0;
+    background: none;
+    color: var(--ide-dim);
+    padding: 0 14px;
+    font: 400 0.8125rem/1 var(--mono);
+    cursor: pointer;
+  }
+  .tabs :global(button[aria-current]),
+  .tabs :global(button:hover) {
+    color: var(--ide-text);
+  }
+  .tabs :global(.close) {
+    padding: 0 12px 0 0;
+    font-size: 1.1rem;
+  }
+
+  .doc {
+    overflow-y: auto;
+    padding: clamp(24px, 4vh, 48px) clamp(20px, 3.4vw, 56px);
+    scrollbar-width: thin;
+  }
+  article:not([hidden]):not(.tool) {
+    display: grid;
+    grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
+    gap: clamp(24px, 3.4vw, 56px);
+    align-items: start;
+  }
+  .doc h2 {
+    font-size: clamp(2rem, 3.4vw, 3.25rem);
+    line-height: 1;
+  }
+  .tagline {
+    margin-top: var(--s3);
+    font-size: 1.125rem;
+    line-height: 1.45;
+  }
+  .body {
+    margin-top: var(--s4);
+    max-width: 36rem;
+    color: var(--ide-soft);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+  .uses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: var(--s5);
+  }
+  .uses li > * {
+    display: block;
+    padding: 6px 9px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--tint);
+    color: var(--ide-text);
+    font: 400 0.8125rem/1.1 var(--sans);
+  }
+  .uses button {
+    cursor: pointer;
+  }
+  .uses button:hover {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .go {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3);
+    margin-top: var(--s5);
+  }
+  .where {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: var(--s5) var(--s6);
+    margin-top: var(--s5);
+    max-width: 60rem;
+  }
+  .where a {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+  .where span {
+    color: var(--ide-soft);
+    display: block;
+    margin-top: 4px;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .terminal {
+    min-width: 0;
+    border-top: 1px solid var(--ide-line);
+    background: var(--ide-deep);
+    padding: var(--s3) var(--s4);
+    font: 400 0.8125rem/1.6 var(--mono);
+  }
+  .log {
+    height: 5.2em;
+    scrollbar-width: thin;
+    overflow-y: auto;
+    color: var(--ide-soft);
+    white-space: pre-wrap;
+  }
+  form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  form label {
+    color: var(--accent);
+  }
+  input {
+    flex: 1;
+    min-width: 60px;
+    height: 34px;
+    border: 0;
+    background: none;
+    color: var(--ide-text);
+    font: inherit;
+    caret-color: var(--accent);
+  }
+  form button {
+    flex: none;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--tint);
+    color: var(--ide-text);
+    font: inherit;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+  form button:hover {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  @media (max-width: 960px) {
+    .window {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .rail {
+      display: flex;
+      padding: 0;
+      border: 0;
+    }
+    .rail button {
+      grid-auto-flow: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 0;
+      border-left: 0;
+      border-bottom: 2px solid transparent;
+      font-size: 0.9375rem;
+    }
+    .rail svg {
+      width: 20px;
+    }
+    .rail button[aria-pressed="true"] {
+      border-bottom-color: var(--accent);
+    }
+    /* The file list becomes a strip that scrolls sideways. */
+    .side {
+      min-width: 0;
+      padding: var(--s3) var(--s4);
+      border: 0;
+      border-bottom: 1px solid var(--ide-line);
+      overflow-x: auto;
+    }
+    [data-list]:not([hidden]),
+    .folder,
+    .folder ul {
+      display: flex;
+      gap: 6px;
+    }
+    .folder h3 {
+      display: none;
+    }
+    .folder + .folder {
+      margin: 0;
+    }
+    .side li > * {
+      width: max-content;
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: 6px;
+      background: var(--ide-bg);
+    }
+    .tabs {
+      display: none;
+    }
+    .main {
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+    .doc {
+      min-height: 60vh;
+    }
+    article:not([hidden]):not(.tool) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .rail button,
+    form button {
+      min-height: 44px;
+    }
+    input {
+      font-size: 16px;
+    }
+  }
+  @media (max-width: 640px) {
+    form {
+      flex-wrap: wrap;
+    }
+    input {
+      flex-basis: 80%;
+    }
+  }
+</style>

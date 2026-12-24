@@ -1,0 +1,331 @@
+---
+// SkillDeck as five layers in 3D. An example request from one business passes down
+// through them; choosing another business or module sends a new one.
+import { brandMark } from "../data/icons";
+
+const modules = {
+  CMS: "pages",
+  CRM: "leads",
+  LMS: "courses",
+  "Live classes": "sessions",
+  Payments: "payments",
+  Billing: "invoices",
+  Ticketing: "tickets",
+  Notifications: "messages",
+};
+const layers = [
+  { id: "app", name: "Interface", tools: ["React", "Next.js", "TypeScript", "Redux Toolkit", "Tailwind CSS"] },
+  { id: "access", name: "Access", tools: ["API gateway", "Sign-in", "Tenant check", "Roles"] },
+  { id: "service", name: "Services", tools: Object.keys(modules) },
+  { id: "data", name: "Data", tools: ["PostgreSQL", "MongoDB", "Redis", "RabbitMQ", "OpenSearch"] },
+  { id: "delivery", name: "Delivery", tools: ["Docker", "Kubernetes", "Helm", "Terraform", "DigitalOcean", "Cloudflare", "GitHub Actions"] },
+];
+---
+
+<div class="board platform" data-board data-modules={JSON.stringify(modules)}>
+  <div class="tenants" role="group" aria-label="Business sending the request">
+    <span>Sent by</span>
+    {
+      ["academy", "bootcamp", "school"].map((t, i) => (
+        <button type="button" data-tenant={t} aria-pressed={String(i === 0)}>
+          {t}
+        </button>
+      ))
+    }
+  </div>
+  <div class="scene">
+    <div class="iso">
+      {
+        layers.map((layer, i) => (
+          <div class:list={["plate", layer.id]} data-layer={i}>
+            {layer.tools.map((tool) => {
+              const mark = brandMark(tool);
+              const Tag = layer.id === "service" ? "button" : "div";
+              return (
+                <Tag
+                  class:list={["key", { text: !mark }]}
+                  style={mark && `--c:${mark.colour}`}
+                  title={mark && tool}
+                  {...(layer.id === "service" ? { type: "button", "data-module": tool } : {})}
+                >
+                  {mark ? (
+                    <svg viewBox="0 0 24 24" role="img" aria-label={tool}>
+                      <path d={mark.path} />
+                    </svg>
+                  ) : (
+                    tool
+                  )}
+                </Tag>
+              );
+            })}
+          </div>
+        ))
+      }
+    </div>
+    <ol class="labels">
+      {
+        layers.map((layer, i) => (
+          <li data-label={i}>
+            <strong>{layer.name}</strong>
+            <code data-line={layer.id} />
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</div>
+
+<script>
+  import gsap from "gsap";
+
+  const board = document.querySelector<HTMLElement>(".platform")!;
+  const modules: Record<string, string> = JSON.parse(board.dataset.modules!);
+  const plates = gsap.utils.toArray<HTMLElement>(".plate", board);
+  const labels = gsap.utils.toArray<HTMLElement>("[data-label]", board);
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const usual: Record<string, string> = { academy: "LMS", bootcamp: "CRM", school: "Live classes" };
+  // Payments sit in PostgreSQL, and what SkillDeck itself needs in one platform database.
+  // Everything else is in a database that belongs to the customer.
+  const shared: Record<string, string> = { Payments: "db: payments", Billing: "db: platform", Ticketing: "db: platform" };
+  let tenant = "academy";
+  let module = "LMS";
+  let run: gsap.core.Timeline | undefined;
+
+  /** Opens the stack around one layer so its keys can be seen; -1 closes it. */
+  function open(at: number) {
+    plates.forEach((plate, i) => {
+      const z = (2 - i) * 104 + (at < 0 ? 0 : i < at ? 40 : -40);
+      for (const el of [plate, labels[i]]) {
+        el.style.setProperty("--z", String(z));
+        el.classList.toggle("on", i === at);
+      }
+    });
+  }
+  function describe() {
+    const lines: Record<string, string> = {
+      app: `GET /${modules[module]}`,
+      access: `pinned to ${tenant}`,
+      service: `handled by ${module}`,
+      data: shared[module] ?? `db: ${tenant}`,
+      delivery: "pods on Kubernetes",
+    };
+    const press = (el: HTMLElement, on: boolean) => el.setAttribute("aria-pressed", String(on));
+    board.querySelectorAll<HTMLElement>("[data-line]").forEach((el) => (el.textContent = lines[el.dataset.line!]));
+    board.querySelectorAll<HTMLElement>("[data-tenant]").forEach((b) => press(b, b.dataset.tenant === tenant));
+    board.querySelectorAll<HTMLElement>("[data-module]").forEach((b) => press(b, b.dataset.module === module));
+  }
+  function send() {
+    run?.kill();
+    describe();
+    if (still.matches) return;
+    const tl = gsap.timeline({ onComplete: () => open(-1) });
+    run = tl;
+    plates.forEach((_, i) => tl.call(open, [i], 0.01 + i * 1.15));
+    tl.to({}, { duration: 1.6 });
+  }
+
+  board.addEventListener("click", (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("[data-tenant], [data-module]");
+    if (!b) return;
+    if (b.dataset.tenant) {
+      tenant = b.dataset.tenant;
+      module = usual[tenant];
+    } else module = b.dataset.module!;
+    send();
+  });
+  // Pointing at a label opens its layer.
+  const list = board.querySelector(".labels")!;
+  list.addEventListener("pointerover", (e) => {
+    const label = (e.target as Element).closest<HTMLElement>("[data-label]");
+    if (label && !run?.isActive()) open(Number(label.dataset.label));
+  });
+  list.addEventListener("pointerleave", () => {
+    if (!run?.isActive()) open(-1);
+  });
+  open(-1);
+  describe();
+
+  // Sends one request when the visitor first arrives.
+  let shown = false;
+  document.addEventListener("flightstop", (e) => {
+    if ((e as CustomEvent).detail === 3 && !shown) {
+      shown = true;
+      gsap.delayedCall(0.9, () => void (run ?? send()));
+    }
+  });
+</script>
+
+<style>
+  .platform {
+    /* Never taller than the screen. */
+    --fit: min(860px, (100svh - 120px) * 1.2);
+    container-type: inline-size;
+  }
+  .tenants {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9375rem;
+  }
+  .tenants span {
+    margin-right: 6px;
+  }
+  .tenants button {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid rgb(140 170 240 / 0.35);
+    border-radius: 4px;
+    background: rgb(20 32 66 / 0.8);
+    color: var(--ink);
+    font: 500 0.875rem/1 var(--mono);
+    cursor: pointer;
+  }
+  .tenants button:hover {
+    border-color: var(--ink);
+  }
+  .tenants button[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  /* Everything in the drawing scales with the width of the board. */
+  .scene {
+    --u: calc(100cqw / 860);
+    position: relative;
+    height: calc(700 * var(--u));
+  }
+  .iso {
+    position: absolute;
+    left: calc(20 * var(--u));
+    top: calc(235 * var(--u));
+    width: calc(520 * var(--u));
+    height: calc(230 * var(--u));
+    transform-style: preserve-3d;
+    transform: rotateX(56deg) rotateZ(-24deg);
+  }
+  .plate {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-wrap: wrap;
+    /* Along the front edge, where the layer above leaves them in view. */
+    align-content: flex-end;
+    justify-content: center;
+    gap: calc(12 * var(--u));
+    padding: calc(14 * var(--u));
+    border: 1px solid rgb(150 180 250 / 0.4);
+    border-radius: calc(22 * var(--u));
+    background: linear-gradient(150deg, rgb(42 66 130 / 0.86), rgb(15 26 60 / 0.9));
+    box-shadow:
+      calc(-3 * var(--u)) calc(5 * var(--u)) 0 #0c1636,
+      calc(-6 * var(--u)) calc(10 * var(--u)) 0 #0a1230,
+      calc(-20 * var(--u)) calc(34 * var(--u)) calc(50 * var(--u)) rgb(0 0 0 / 0.5);
+    transform: translateZ(calc(var(--z, 0) * var(--u)));
+    transition: transform 650ms cubic-bezier(0.3, 0, 0.15, 1), border-color 300ms;
+  }
+  .plate.on {
+    border-color: var(--accent);
+    background: linear-gradient(150deg, rgb(58 86 160 / 0.96), rgb(22 36 80 / 0.96));
+  }
+  .key {
+    display: grid;
+    place-items: center;
+    width: calc(70 * var(--u));
+    height: calc(70 * var(--u));
+    padding: 0;
+    border: 0;
+    border-radius: calc(14 * var(--u));
+    background: linear-gradient(145deg, #30488c, #152250 75%);
+    box-shadow:
+      inset 1px 1px 0 rgb(180 205 255 / 0.5),
+      calc(-2 * var(--u)) calc(4 * var(--u)) 0 #0a1230,
+      calc(-6 * var(--u)) calc(12 * var(--u)) calc(16 * var(--u)) rgb(0 0 0 / 0.45);
+    color: var(--ink);
+  }
+  .key svg {
+    width: 56%;
+    fill: color-mix(in srgb, var(--c) 82%, #fff);
+  }
+  .key.text {
+    width: calc(112 * var(--u));
+    font: 600 calc(15.5 * var(--u)) / 1.1 var(--sans);
+  }
+  .service .key {
+    height: calc(56 * var(--u));
+  }
+  button.key {
+    cursor: pointer;
+  }
+  button.key:hover {
+    background: linear-gradient(145deg, #4866b8, #203270 75%);
+  }
+  button.key[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .delivery .key {
+    width: calc(58 * var(--u));
+    height: calc(58 * var(--u));
+  }
+
+  .labels {
+    position: absolute;
+    left: calc(612 * var(--u));
+    top: calc(318 * var(--u));
+    width: calc(248 * var(--u));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .labels li {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    padding-left: 16px;
+    border-left: 2px solid rgb(150 180 250 / 0.4);
+    /* The plates rise by sin(56deg) of their height on screen. */
+    transform: translateY(calc(var(--z, 0) * var(--u) * -0.83));
+    transition: transform 650ms cubic-bezier(0.3, 0, 0.15, 1), border-color 300ms;
+  }
+  .labels strong {
+    display: block;
+    font: 600 1.125rem/1.35 var(--display);
+  }
+  .labels code {
+    display: block;
+    color: var(--muted);
+    font: 400 clamp(0.75rem, 1.6cqw, 0.8125rem) / 1.5 var(--mono);
+    white-space: nowrap;
+  }
+  .labels .on {
+    border-color: var(--accent);
+  }
+  .labels .on code {
+    color: var(--accent);
+  }
+
+  @media (max-width: 960px) {
+    .scene {
+      --u: calc(100cqw / 700);
+      height: calc(620 * var(--u));
+      max-height: 44svh;
+    }
+    .iso {
+      left: calc(90 * var(--u));
+      top: calc(222 * var(--u));
+    }
+    .labels {
+      display: none;
+    }
+    .tenants {
+      justify-content: space-between;
+      font-size: 0.875rem;
+    }
+    .tenants button {
+      min-height: 44px;
+      padding: 0 12px;
+    }
+  }
+</style>
