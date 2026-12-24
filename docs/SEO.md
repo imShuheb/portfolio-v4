@@ -39,7 +39,7 @@ The 404 page is marked `noindex` and is left out of the sitemap.
 | `robots` | Allows indexing and large picture previews |
 | `og:*` | The preview on LinkedIn, WhatsApp, Slack and Facebook |
 | `twitter:*` | The preview on X |
-| `icon`, `apple-touch-icon` | The icon in the tab and on a phone's home screen |
+| `icon`, `apple-touch-icon` | The orange S in the tab, in Google results (`favicon.ico`, `favicon-96.png`, `favicon.svg`) and on a phone's home screen |
 | `theme-color` | The colour of the browser bar on phones, for each theme |
 
 **Share pictures** are 1200x630 JPEG. Projects use their cover (`/og/<slug>.jpg`, made by `src/pages/og/[slug].jpg.ts`); other pages use `public/og.jpg`.

@@ -66,7 +66,7 @@ public/
   shots/                           project covers and screens
   photos/                          large pictures, 2560px and 1280px wide
   og.jpg                           preview image for shared links
-  robots.txt, favicon.svg, apple-touch-icon.png
+  robots.txt, favicon.svg, favicon.ico, favicon-96.png, apple-touch-icon.png
   Mohammed_Shuheb.pdf              résumé
 scripts/
   sync.mjs                         copies the content to the older portfolios
