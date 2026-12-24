@@ -18,7 +18,7 @@ For colours, type and spacing see [DESIGN.md](../DESIGN.md). For titles, sitemap
 | [sharp](https://sharp.pixelplumbing.com) | Share pictures and image files | Runs at build time only |
 | Vercel | Hosting | A push to `main` goes live |
 
-The scripts of the home page are about 57 KB compressed, and 44 KB of that is GSAP.
+The scripts of the home page are about 57 KB compressed. Only about 8 KB run when the page opens. GSAP (44 KB) and the flight (5 KB) are fetched afterwards.
 
 ## The home page, step by step
 
@@ -26,6 +26,13 @@ The scripts of the home page are about 57 KB compressed, and 44 KB of that is GS
 
 The section is ten screens tall (`height: 1000vh`), and inside it one screen stays in place (`position: sticky`). As you scroll,
 GSAP moves a single number, `state.stop`, from 0 to 5. Everything else follows that number.
+
+### How it starts
+
+1. The page opens as an ordinary picture (`.poster`) with the heading over it and a light CSS snow (`.drift`). No WebGL and no GSAP run yet.
+2. About 1.5 seconds after loading, the browser fetches GSAP, ScrollTrigger and the flight, so they are at hand.
+3. The first touch, scroll, mouse move or key press calls `begin()`. It sets up the scroll timeline, then the flight, which takes over from the poster and the CSS snow. A page opened part-way down, or with a `#` link, begins at once.
+4. If there is no graphics chip to draw with, the flight is refused and the page changes to its normal sections.
 
 | Stop | Picture | On top of it |
 |---|---|---|
@@ -55,17 +62,18 @@ A click opens that tool in the editor.
 
 ## The snow
 
-There are three kinds. All stop with the snowflake button, and none falls when the visitor's system asks for less motion.
+There are four kinds. All stop with the snowflake button, and none falls when the visitor's system asks for less motion.
 
 | Where | File | Flakes (phone) | How |
 |---|---|---|---|
-| Home page | `src/scene/flight.ts` | 260 (120) | Points drawn by the graphics card. Each has a depth: sharp at one distance, larger, softer and fainter nearer and further away |
+| Home page, before the flight | `src/components/Journey.astro` | 22 | CSS only (`@keyframes fall`). Fades out when the flight is ready |
+| Home page, in the flight | `src/scene/flight.ts` | 260 (120) | Points drawn by the graphics card. Each has a depth: sharp at one distance, larger, softer and fainter nearer and further away |
 | Other pages | `src/layouts/Base.astro` | 30 (14) | One soft flake drawn once, then stamped at different sizes behind the content |
 | Footer | `src/components/Footer.astro` | up to 55 | Falls and settles on the letters of the name |
 
 One slow wind moves all flakes on a page together, each also sways by itself, and the pointer pushes them aside.
 
-**To change the amount**, edit `flakes` in the file above. For size, edit `mix(.018, .038, …)` in `flight.ts`, `size` in `Base.astro` or `r` in `Footer.astro`.
+**To change the amount**, edit `flakes` in the file above, or `length: 22` in `Journey.astro`. For size, edit `mix(.018, .038, …)` in `flight.ts`, `size` in `Base.astro` or `r` in `Footer.astro`.
 
 ### How snow settles on the name
 
@@ -79,8 +87,8 @@ One slow wind moves all flakes on a page together, each also sways by itself, an
 
 | Animation | File | How |
 |---|---|---|
-| Live request diagram | `src/components/DataFlow.astro` | GSAP moves a dot along SVG lines (`getPointAtLength`) and writes each command. The first read misses the cache, the second is answered from it |
-| SkillDeck in five layers | `src/components/Platform.astro` | Real HTML tilted with CSS 3D (`rotateX(56deg) rotateZ(-24deg)`). Changing `--z` opens the stack at one layer |
+| Live request diagram | `src/components/DataFlow.astro` | GSAP moves a dot along SVG lines (`getPointAtLength`) and writes each command. The first read misses the cache, the second is answered from it. GSAP is loaded with the first request |
+| SkillDeck in five layers | `src/components/Platform.astro` | Real HTML tilted with CSS 3D (`rotateX(56deg) rotateZ(-24deg)`). Changing `--z` opens the stack at one layer. GSAP is loaded with the first request |
 | The editor | `src/components/Ide.astro` | Plain script: files, tabs, a Stack view and a terminal. Type `help` in it. Without JavaScript the files are ordinary links |
 | Project data flow | `src/components/Flow.astro` | CSS only: a dot hops between steps, each delayed a little more than the last |
 | Line beside the jobs | `src/pages/index.astro` | CSS scroll timeline (`animation-timeline: view()`), no script |
@@ -90,13 +98,26 @@ Browsers without scroll timelines or view transitions show the same content with
 
 ## Speed and safety nets
 
-- The heading is ordinary HTML over an ordinary image, so it shows before any script runs. The flight loads after that.
-- The first picture loads first, the rest while it is being looked at.
+- The heading is ordinary HTML over an ordinary image, so it shows before any script runs. The flight waits for the visitor's first move.
+- Styles travel inside each page (`inlineStylesheets` in `astro.config.mjs`), so the first paint needs no second request.
+- The flight fetches only the picture on screen and its neighbours (`fetchNear`), and decodes them away from the main thread.
+- Shaders compile in the background where the browser allows it, so the page still answers while they do.
 - If drawing takes longer than 22 ms a frame, the flight lowers its own resolution, step by step.
+- On phones it draws about half the frames while the camera rests, which saves battery.
+- The footer reads its letters only when it is within 700px of the screen.
 - Drawing stops when it is off screen, behind the editor or in a hidden tab.
 - Without WebGL2, without JavaScript, or with less motion, `live` is not set on the page and the stops become normal sections, each over its own picture.
-- If the flight fails to start, the page falls back to the same normal sections.
+- If the flight fails to start, or there is no graphics chip (`failIfMajorPerformanceCaveat`), the page falls back to the same normal sections.
 - Theme and snow choices are stored in the visitor's browser (`localStorage`). The site has no cookies and no tracking.
+
+## The home page on phones
+
+At 960px and below, each stop is a column: the diagram gets the space between the header and the text, and shrinks to fit it, so
+the two can't overlap on any screen height. The rules are at the end of `Journey.astro`, `DataFlow.astro` and `Platform.astro`.
+
+- **Short screens** (760px tall or less): smaller text, and the SkillDeck text drops its last sentence (`extra`). At 620px or less the request diagram also hides its command list.
+- **Phone on its side** (520px tall or less): text on the left, diagram on the right.
+- **Very narrow** (350px or less): the diagram's logos and the "Sent by" label are left out.
 
 ## The pictures
 

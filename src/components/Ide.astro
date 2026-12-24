@@ -24,6 +24,7 @@ const first = projects[0];
 ---
 
 <section class="ide" id="ide" aria-label="Projects and stack, in an editor">
+  <h2 class="unseen">Projects and stack</h2>
   <div class="window">
     <div class="rail" role="group" aria-label="Views">
       <button type="button" data-view="files" aria-pressed="true">
@@ -704,6 +705,10 @@ const first = projects[0];
     }
     .tabs {
       display: none;
+    }
+    article ul button {
+      min-height: 34px;
+      padding-inline: 11px;
     }
     .main {
       grid-template-rows: minmax(0, 1fr) auto;

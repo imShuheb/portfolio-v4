@@ -431,7 +431,10 @@ const nav = [
       grid-template-areas:
         "brand tools"
         "nav nav";
-      row-gap: 0;
+      gap: 0 var(--s3);
+    }
+    .brand {
+      white-space: nowrap;
     }
     :global(.js) .menu {
       display: inline-flex;
@@ -466,6 +469,26 @@ const nav = [
       display: block;
       padding-block: var(--s4);
       font-size: 1.0625rem;
+    }
+  }
+  /* The narrowest phones: keep the name on one line. */
+  @media (max-width: 370px) {
+    .tools {
+      gap: 6px;
+    }
+    .menu {
+      padding: 0 var(--s3);
+    }
+  }
+  @media (max-width: 340px) {
+    .brand {
+      font-size: 0.9375rem;
+    }
+    .round {
+      width: 34px;
+    }
+    .menu {
+      padding: 0 10px;
     }
   }
 </style>

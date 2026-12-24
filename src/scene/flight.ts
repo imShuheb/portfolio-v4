@@ -27,6 +27,8 @@ const SHOTS: Shot[] = [
 // Corners of the monitor's picture in desk.webp.
 const MONITOR: Quad = [[0.6909, 0.403], [0.9047, 0.476], [0.8828, 0.6842], [0.6738, 0.5933]];
 
+/** Lets the browser answer the visitor between two pieces of work. */
+const pause = () => new Promise<void>((done) => setTimeout(done));
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (a: number, b: number, v: number) => {
@@ -154,7 +156,9 @@ export interface Flight {
 }
 
 export async function createFlight(canvas: HTMLCanvasElement, small: boolean, stop: number, onFrame: (flight: Flight) => void): Promise<Flight> {
-  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" })!;
+  // Refused where the processor would have to draw it all: the page then shows its ordinary sections.
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true })!;
+  if (!gl) throw new Error("No graphics hardware for the flight");
   let ratio = Math.min(devicePixelRatio, small ? 1.5 : 1.25);
 
   function program(vs: string, fs: string) {
@@ -167,6 +171,12 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
     }
     gl.bindAttribLocation(p, 0, "seed");
     gl.linkProgram(p);
+    return p;
+  }
+  /** Waits for the graphics driver without blocking the page. */
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  async function ready(p: WebGLProgram) {
+    while (parallel && !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) await pause();
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
       const logs = gl.getAttachedShaders(p)!.map((s) => gl.getShaderInfoLog(s)).join("");
       throw new Error(logs || gl.getProgramInfoLog(p)!);
@@ -178,8 +188,9 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
     }
     return { p, at };
   }
-  const photo = program(PHOTO_VS, PHOTO_FS);
-  const snow = program(SNOW_VS, SNOW_FS);
+  const programs = [program(PHOTO_VS, PHOTO_FS), program(SNOW_VS, SNOW_FS)];
+  const photo = await ready(programs[0]);
+  const snow = await ready(programs[1]);
 
   function texture(source: TexImageSource) {
     const t = gl.createTexture();
@@ -192,11 +203,22 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
     return t;
   }
   const textures: (WebGLTexture | undefined)[] = [];
+  const asked: boolean[] = [];
   async function load(i: number) {
-    const image = new Image();
-    image.src = `/photos/${SHOTS[i].photo}.webp`;
-    await image.decode();
+    asked[i] = true;
+    // Decoded away from the main thread, so scrolling stays smooth.
+    const file = await fetch(`/photos/${SHOTS[i].photo}.webp`);
+    if (!file.ok) throw new Error(`Picture ${SHOTS[i].photo} did not load`);
+    const image = await createImageBitmap(await file.blob());
+    await pause();
     textures[i] = texture(image);
+    image.close();
+  }
+  /** Fetches the picture on screen and its neighbours; the others wait until the visitor gets closer. */
+  function fetchNear(stop: number) {
+    for (const i of [Math.round(stop), Math.ceil(stop + 0.01), Math.floor(stop - 0.01)]) {
+      if (i >= 0 && i < SHOTS.length && !asked[i]) load(i).catch(() => {});
+    }
   }
 
   /* the editor on the desk monitor */
@@ -252,7 +274,7 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
   }
 
   /* ---------- loop ---------- */
-  let raf = 0, last = 0, clock = 0, snowOn = true, amount = 1, gust = 0, typed = -1, slow = 0, frames = 0, travel = 0;
+  let raf = 0, last = 0, still = 0, drawn = -1, clock = 0, snowOn = true, amount = 1, gust = 0, typed = -1, slow = 0, frames = 0, travel = 0;
   const pointer: Point = [0, 0], drift: Point = [0, 0], cursor: Point = [9, 9];
   const views: Mat3[] = [];
   const api: Flight = {
@@ -298,6 +320,7 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
     gust = mix(gust, 0, toward(2.5));
 
     const s = clamp(api.stop, 0, 5);
+    fetchNear(s);
     let a = Math.min(4, Math.floor(s));
     while (a > 0 && !textures[a]) a--;
     const f = s - a, b = a < 4 && textures[a + 1] ? a + 1 : a;
@@ -362,10 +385,16 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
   }
   function frame(now: number) {
     raf = requestAnimationFrame(frame);
+    // On phones, half the frames are enough for snow while the camera rests. It saves battery.
+    still = api.stop === drawn ? still + 1 : 0;
+    drawn = api.stop;
+    const resting = small && still > 20;
+    if (resting && now - last < 28) return;
     const raw = (now - last) / 1000;
     last = now;
     draw(Math.min(raw, 0.05));
     // Lower the resolution when the machine cannot keep up.
+    if (resting) return;
     slow += Math.min(raw, 0.25);
     if (++frames === 40) {
       if (slow / 40 > 0.022 && ratio > 0.75) {
@@ -379,10 +408,5 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
   await load(0);
   resize();
   draw(0.016);
-  // The rest arrive while the first is being looked at, nearest first.
-  void (async () => {
-    const rest = [1, 2, 3, 4].sort((a, b) => Math.abs(a - api.stop) - Math.abs(b - api.stop));
-    for (const i of rest) await load(i).catch(() => {});
-  })();
   return api;
 }

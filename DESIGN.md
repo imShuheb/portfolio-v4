@@ -66,8 +66,12 @@ Three layouts. Every page and component follows them; don't add others.
 | Layout | Width | What changes |
 |---|---|---|
 | Desktop | > 960px | Two-column sections (label left, content right); project rows with the thumbnail on the right; captions beside the photo, with pins; the editor docks inside the pinned stage |
-| Tablet | 641–960px | Sections stack with the label above; project rows keep a 220px thumbnail; captions at the bottom of the photo, no pins; the editor follows the flight as a normal section |
+| Tablet | 641–960px | Sections stack with the label above; project rows keep a 220px thumbnail; captions at the bottom of the photo with the diagram above them, no pins; the editor follows the flight as a normal section |
 | Phone | ≤ 640px | Single column; nav moves behind a Menu button; thumbnails sit above the text; buttons fill the row; flow diagrams run top to bottom; 20px side padding |
+
+On the home page, diagrams scale to the room the text leaves and never cover it. Two height
+rules help: at 760px tall or less the text gets smaller, and a phone on its side (520px or
+less) puts text and diagram next to each other.
 
 ## Shape and depth
 
@@ -89,8 +93,11 @@ scroll timeline, the captions and the pins.
   request down the layers. Each plays once on arrival, then waits for the visitor.
 - Pins mark places in a photo (`pins`, from 0 to 1 across and down). A tool pin opens
   that tool in the editor. Pins that would meet the text, header or edges are left out.
-- It starts after the text, lowers its own resolution on slow machines and stops
-  drawing when it is off screen or covered.
+- The page opens on a still picture with light CSS snow. The flight starts on the
+  visitor's first touch, scroll, mouse move or key press.
+- It lowers its own resolution on slow machines, draws less on phones while the camera
+  rests, and stops when it is off screen or covered. Without a graphics chip the
+  captions become normal sections.
 - To swap a picture, replace both sizes in `public/photos/` and check its framing in
   `SHOTS`, its pins, and for the desk the corners in `MONITOR`.
 
@@ -99,7 +106,8 @@ scroll timeline, the captions and the pins.
 `src/components/Ide.astro`. It has to be useful, not a costume: files open projects,
 the Stack view shows where each tool was used (worked out from the project data in
 `src/data/uses.ts`), and the terminal takes real commands. Project text is set as
-text, not dressed up as code.
+text, not dressed up as code. Its heading, "Projects and stack", is there for screen
+readers only (`.unseen`).
 
 ## Components
 

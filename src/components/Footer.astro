@@ -253,7 +253,16 @@ const groups = [
   }
 
   const font = getComputedStyle(name);
-  document.fonts.load(`${font.fontWeight} 100px ${font.fontFamily}`, name.textContent!).then(() => {
+  // Reading the letters takes a moment, so it waits until the footer is close.
+  const near = new Promise<void>((done) => {
+    const watch = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      watch.disconnect();
+      done();
+    }, { rootMargin: "700px" });
+    watch.observe(canvas);
+  });
+  near.then(() => document.fonts.load(`${font.fontWeight} 100px ${font.fontFamily}`, name.textContent!)).then(() => {
     new ResizeObserver(() => {
       measure();
       run();

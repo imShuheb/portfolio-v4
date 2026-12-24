@@ -76,12 +76,13 @@ const layers = [
 </div>
 
 <script>
-  import gsap from "gsap";
+  // Loaded with the first request, not with the page.
+  let gsap: typeof import("gsap").default;
 
   const board = document.querySelector<HTMLElement>(".platform")!;
   const modules: Record<string, string> = JSON.parse(board.dataset.modules!);
-  const plates = gsap.utils.toArray<HTMLElement>(".plate", board);
-  const labels = gsap.utils.toArray<HTMLElement>("[data-label]", board);
+  const plates = [...board.querySelectorAll<HTMLElement>(".plate")];
+  const labels = [...board.querySelectorAll<HTMLElement>("[data-label]")];
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const usual: Record<string, string> = { academy: "LMS", bootcamp: "CRM", school: "Live classes" };
   // Payments sit in PostgreSQL, and what SkillDeck itself needs in one platform database.
@@ -114,10 +115,11 @@ const layers = [
     board.querySelectorAll<HTMLElement>("[data-tenant]").forEach((b) => press(b, b.dataset.tenant === tenant));
     board.querySelectorAll<HTMLElement>("[data-module]").forEach((b) => press(b, b.dataset.module === module));
   }
-  function send() {
-    run?.kill();
+  async function send() {
     describe();
     if (still.matches) return;
+    gsap ??= (await import("gsap")).default;
+    run?.kill();
     const tl = gsap.timeline({ onComplete: () => open(-1) });
     run = tl;
     plates.forEach((_, i) => tl.call(open, [i], 0.01 + i * 1.15));
@@ -150,7 +152,7 @@ const layers = [
   document.addEventListener("flightstop", (e) => {
     if ((e as CustomEvent).detail === 3 && !shown) {
       shown = true;
-      gsap.delayedCall(0.9, () => void (run ?? send()));
+      setTimeout(() => void (run ?? send()), 900);
     }
   });
 </script>
@@ -307,14 +309,21 @@ const layers = [
   }
 
   @media (max-width: 960px) {
+    .platform {
+      display: flex;
+      flex-direction: column;
+    }
+    /* The drawing grows until it meets the sides, or the text below. */
     .scene {
-      --u: calc(100cqw / 700);
-      height: calc(620 * var(--u));
-      max-height: 44svh;
+      flex: 1 1 0;
+      height: auto;
+      min-height: 0;
+      container-type: size;
     }
     .iso {
-      left: calc(90 * var(--u));
-      top: calc(222 * var(--u));
+      --u: min(100cqw / 640, 100cqh / 660);
+      left: calc(50cqw - 260 * var(--u));
+      top: calc(50cqh - 98 * var(--u));
     }
     .labels {
       display: none;
@@ -326,6 +335,28 @@ const layers = [
     .tenants button {
       min-height: 44px;
       padding: 0 12px;
+    }
+    .tenants span {
+      white-space: nowrap;
+    }
+  }
+  @media (min-width: 641px) and (max-width: 960px) {
+    .tenants {
+      justify-content: flex-start;
+    }
+  }
+  @media (max-width: 380px) {
+    .tenants button {
+      padding: 0 10px;
+      font-size: 0.8125rem;
+    }
+  }
+  @media (max-width: 350px) {
+    .tenants span {
+      display: none;
+    }
+    .tenants button {
+      flex: 1;
     }
   }
 </style>

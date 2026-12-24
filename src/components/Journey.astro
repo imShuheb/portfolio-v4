@@ -14,6 +14,8 @@ interface Stop {
   nav: string;
   title: string;
   text: string;
+  /** A closing sentence, left out on short phones. */
+  extra?: string;
   link?: { href: string; label: string };
   pins?: Pin[];
   Board?: typeof DataFlow;
@@ -39,7 +41,8 @@ const stops: Stop[] = [
     photo: "platform",
     nav: "SkillDeck",
     title: "One platform, many businesses",
-    text: "SkillDeck runs a business's website, leads, courses, live classes and payments. Every customer shares the same services and gets a database of their own. I have worked on it at Kandra Digitals since 2022, across all five layers.",
+    text: "SkillDeck runs a business's website, leads, courses, live classes and payments. Every customer shares the same services and gets a database of their own.",
+    extra: "I have worked on it at Kandra Digitals since 2022, across all five layers.",
     link: { href: "/work/skilldeck", label: "Read the case study" },
     Board: Platform,
   },
@@ -52,6 +55,14 @@ const stops: Stop[] = [
 ];
 const photo = (name: string) => ({ src: `/photos/${name}.webp`, srcset: `/photos/${name}-1280.webp 1280w, /photos/${name}.webp 2560w`, sizes: "100vw" });
 
+// The snow over the first picture until the flight takes over. Moved by the graphics chip alone.
+const drift = Array.from({ length: 22 }, (_, i) => {
+  const r = (n: number) => (Math.sin((i + 1) * n) * 43758.5453) % 1; // the same at every build
+  const [x, far, late] = [12.9898, 78.233, 37.719].map((n) => Math.abs(r(n)));
+  const size = 3 + far * far * 7;
+  return `left:${(x * 100).toFixed(1)}%;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;opacity:${(0.75 - far * 0.45).toFixed(2)};animation-duration:${(24 - far * 11).toFixed(1)}s;animation-delay:${(-late * 24).toFixed(1)}s`;
+});
+
 const pinned = stops.flatMap((s) => s.pins ?? []).map(([name]) => name);
 if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.astro names something with no entry in uses.ts");
 ---
@@ -60,6 +71,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
   <span class="anchor" id="projects"></span>
   <div class="stage">
     <img class="poster" {...photo("hero")} alt="" width="2560" height="1440" fetchpriority="high" />
+    <div class="drift" aria-hidden="true">{drift.map((style) => <i style={style} />)}</div>
     <canvas id="flight" aria-hidden="true"></canvas>
     <div class="caption hero" data-caption="0">
       <div class="wrap">
@@ -101,7 +113,10 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
           <div class="wrap">
             <div class="copy">
               <h2>{s.title}</h2>
-              <p>{s.text}</p>
+              <p>
+                {s.text}
+                {s.extra && <span>{" " + s.extra}</span>}
+              </p>
               {s.link && (
                 <a class="more" href={s.link.href}>
                   {s.link.label}
@@ -126,18 +141,18 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
   (function () {
     // "live" turns on the pinned flight. Decided before first paint to avoid a jump.
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    try {
-      if (document.createElement("canvas").getContext("webgl2")) document.documentElement.classList.add("live");
-    } catch (e) {}
+    if ("WebGL2RenderingContext" in window) document.documentElement.classList.add("live");
   })();
 </script>
 
 <script>
-  import gsap from "gsap";
-  import { ScrollTrigger } from "gsap/ScrollTrigger";
+  // The page opens as a picture with text. The flight is set up on the visitor's first move,
+  // so opening the page stays quick and a phone draws nothing until it is needed.
   import type { Flight } from "../scene/flight";
 
-  gsap.registerPlugin(ScrollTrigger);
+  const pause = () => new Promise<void>((done) => setTimeout(done));
+  const parts = () => Promise.all([import("gsap"), import("gsap/ScrollTrigger"), import("../scene/flight")]);
+  type Gsap = typeof import("gsap").default;
   const root = document.documentElement;
   const journey = document.querySelector<HTMLElement>(".journey")!;
   const stage = journey.querySelector<HTMLElement>(".stage")!;
@@ -157,7 +172,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
   }
 
   /* pins follow their place in the photo */
-  const pins = gsap.utils.toArray<HTMLElement>(".pins li").map((el) => ({
+  const pins = [...document.querySelectorAll<HTMLElement>(".pins li")].map((el) => ({
     el,
     shot: Number(el.closest<HTMLElement>("[data-caption]")!.dataset.caption),
     at: [Number(el.dataset.x), Number(el.dataset.y)] as [number, number],
@@ -175,8 +190,8 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     }
   }
 
-  const mm = gsap.matchMedia();
-  function direct() {
+  function direct(gsap: Gsap) {
+    const mm = gsap.matchMedia();
     mm.add({ wide: "(min-width: 961px) and (min-height: 600px)", all: "(min-width: 1px)" }, (ctx) => {
       const wide = !!ctx.conditions!.wide;
       if (wide) stage.append(ide);
@@ -239,10 +254,18 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
         root.classList.remove("docked", "landed");
       };
     });
+    return mm;
   }
-  stage.addEventListener("click", (e) => {
-    const b = (e.target as Element).closest<HTMLElement>("[data-stop], [data-go]");
+  stage.addEventListener("click", async (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("[data-stop], [data-go], [href='#projects']");
     if (!b) return;
+    const live = root.classList.contains("live");
+    if (b.matches("a")) {
+      if (!live) return;
+      e.preventDefault();
+    }
+    if (live) await begin();
+    if (b.matches("a")) return jumpTo(5);
     if (b.dataset.stop) return jumpTo(Number(b.dataset.stop));
     // A tool pin opens that tool in the editor.
     ide.querySelector<HTMLElement>(`.side [data-tool="${b.dataset.go}"]`)?.click();
@@ -250,16 +273,18 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     else document.querySelector("#projects")!.scrollIntoView();
   });
 
-  async function load() {
+  async function load(createFlight: typeof import("../scene/flight").createFlight, mm: gsap.MatchMedia) {
     const small = innerWidth < 961;
     try {
-      const [{ createFlight }] = await Promise.all([import("../scene/flight"), document.fonts.load('500 40px "Geist Mono Variable"')]);
+      await document.fonts.load('500 40px "Geist Mono Variable"');
       flight = await createFlight(canvas, small, state.stop, placePins);
     } catch (error) {
-      console.error(error);
+      console.warn(error);
       // Fall back to the stacked version.
       root.classList.remove("live");
       mm.revert();
+      jumpTo = (n) => document.querySelector(n === 5 ? "#projects" : `[data-caption="${n}"]`)!.scrollIntoView({ behavior: "smooth" });
+      arrive(); // the page is shorter now
       return;
     }
     flight.stop = state.stop;
@@ -283,9 +308,48 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     addEventListener("pointermove", (e) => flight!.point(e.clientX, e.clientY - stage.getBoundingClientRect().top), { passive: true });
     stage.addEventListener("pointerdown", () => flight!.gust());
   }
+
+  // Setting up the scroll timeline cuts off the browser's own jump to a link such as #contact, so it is made again.
+  const visit = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  let linked = visit?.type === "navigate" ? location.hash : "";
+  addEventListener("hashchange", () => (linked = location.hash));
+  const arrive = async () => {
+    if (!linked) return;
+    const target = document.getElementById(linked.slice(1));
+    target?.scrollIntoView({ behavior: "instant" });
+    // Once more, in case the browser's jump was still moving.
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    target?.scrollIntoView({ behavior: "instant" });
+  };
+
+  let started: Promise<void> | undefined;
+  /** Sets up the scroll timeline, then the flight. Resolves once scrolling works. */
+  function begin() {
+    return (started ??= (async () => {
+      const [{ default: gsap }, { ScrollTrigger }, { createFlight }] = await parts();
+      gsap.registerPlugin(ScrollTrigger);
+      await pause();
+      const mm = direct(gsap);
+      ScrollTrigger.refresh(); // so a tap that started all this can scroll at once
+      arrive();
+      setTimeout(() => load(createFlight, mm));
+    })());
+  }
   if (root.classList.contains("live")) {
-    direct();
-    load();
+    if (scrollY > 0 || location.hash) {
+      if (document.readyState === "complete") begin();
+      else addEventListener("load", () => begin());
+    } else {
+      const moves = ["pointermove", "pointerdown", "touchstart", "wheel", "scroll", "keydown"];
+      const first = () => {
+        moves.forEach((m) => removeEventListener(m, first));
+        begin();
+      };
+      moves.forEach((m) => addEventListener(m, first, { passive: true }));
+      // Have the code at hand by then.
+      addEventListener("load", () => setTimeout(parts, 1500));
+    }
   }
 </script>
 
@@ -319,6 +383,37 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+  .drift {
+    display: none;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transition: opacity 700ms, visibility 700ms;
+  }
+  :global(.live[data-snow="on"]) .drift {
+    display: block;
+  }
+  .drift:has(+ .ready) {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .drift:has(+ .ready) i {
+    animation-play-state: paused;
+  }
+  .drift i {
+    position: absolute;
+    top: -2%;
+    border-radius: 50%;
+    background: radial-gradient(#fff, rgb(255 255 255 / 0.55) 40%, transparent 70%);
+    animation: fall linear infinite;
+  }
+  @keyframes fall {
+    25% { transform: translate3d(16px, 27vh, 0); }
+    50% { transform: translate3d(-8px, 54vh, 0); }
+    75% { transform: translate3d(14px, 81vh, 0); }
+    100% { transform: translate3d(0, 108vh, 0); }
   }
   canvas {
     display: none;
@@ -602,13 +697,31 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     :global(.live) .journey {
       height: 820vh;
     }
-    .caption {
-      align-items: flex-end;
-      padding-bottom: 84px;
+    /* A column: the diagram takes the room that the text leaves. */
+    .caption,
+    :global(.live) .caption {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: stretch;
+      gap: 16px;
+      padding: calc(var(--header) + 8px) 0 72px;
+    }
+    .caption .wrap {
+      flex: none;
     }
     .caption::before,
     .hero::before {
-      background: linear-gradient(0deg, rgb(5 10 26 / 0.92), rgb(5 10 26 / 0.74) 38%, transparent 76%);
+      background: linear-gradient(0deg, rgb(5 10 26 / 0.7), rgb(5 10 26 / 0.3) 60%, transparent);
+    }
+    /* Shade as tall as the text, whatever the screen. */
+    .caption .wrap::before {
+      content: "";
+      position: absolute;
+      inset: -90px 0 -72px;
+      z-index: -1;
+      background: linear-gradient(transparent, rgb(5 10 26 / 0.8) 100px);
+      pointer-events: none;
     }
     .poster {
       object-position: 76% 50%;
@@ -617,11 +730,19 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       max-width: 32rem;
     }
     .caption :global(.board) {
-      top: calc(var(--header) + 14px);
-      left: 20px;
-      right: 20px;
+      position: relative;
+      inset: auto;
+      z-index: 1; /* above the shade, which "order" would otherwise put on top */
+      order: -1;
+      flex: 1 1 0;
+      min-height: 0;
       max-width: none;
+      margin-inline: 20px;
       translate: none;
+    }
+    :global(html:not(.live)) .caption :global(.board) {
+      flex: none;
+      height: 380px;
     }
     .copy p {
       margin-top: var(--s4);
@@ -648,6 +769,89 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       padding: 0;
       overflow: hidden;
       opacity: 0 !important;
+    }
+  }
+  @media (max-width: 640px) {
+    .hero .actions .btn {
+      flex: 1 1 0;
+      padding-inline: 8px;
+      font-size: 0.9375rem;
+      white-space: nowrap;
+    }
+  }
+  /* Short phones: smaller text, so the diagram keeps its room. */
+  @media (max-width: 960px) and (max-height: 760px) {
+    .copy h2 {
+      font-size: 2rem;
+    }
+    .copy p {
+      margin-top: var(--s3);
+      font-size: 0.9375rem;
+      line-height: 1.45;
+    }
+    .copy p span {
+      display: none;
+    }
+    .more {
+      margin-top: var(--s3);
+      font-size: 0.9375rem;
+    }
+    .hero h1 {
+      font-size: clamp(2.5rem, 12vw, 3rem);
+    }
+    .hero p {
+      margin-top: var(--s4);
+      font-size: 1rem;
+    }
+    .hero .actions {
+      margin-top: var(--s5);
+    }
+  }
+  /* A phone on its side: text and diagram next to each other. */
+  @media (max-width: 960px) and (max-height: 520px) and (orientation: landscape) {
+    .caption:not(.hero),
+    :global(.live) .caption:not(.hero) {
+      flex-direction: row;
+      align-items: center;
+      gap: 0;
+      padding-bottom: 56px;
+    }
+    .caption:not(.hero) .wrap {
+      flex: 0 1 44%;
+      margin: 0;
+    }
+    .caption:not(.hero):not(:has(:global(.board))) .wrap {
+      margin-right: auto;
+    }
+    .caption :global(.board) {
+      order: 1;
+      height: 100%;
+    }
+    /* The shade runs from the side here. */
+    .caption .wrap::before {
+      display: none;
+    }
+    .caption::before,
+    .hero::before {
+      background: linear-gradient(90deg, rgb(5 10 26 / 0.92), rgb(5 10 26 / 0.78) 38%, transparent 72%);
+    }
+    .hero h1 {
+      max-width: 14ch;
+      font-size: 2.25rem;
+    }
+    .hero p {
+      margin-top: var(--s3);
+      max-width: 26rem;
+    }
+    .hero .actions {
+      margin-top: var(--s4);
+    }
+    .hero .actions .btn {
+      flex: none;
+      padding-inline: 18px;
+    }
+    :global(.live) .stops {
+      bottom: 6px;
     }
   }
 </style>
