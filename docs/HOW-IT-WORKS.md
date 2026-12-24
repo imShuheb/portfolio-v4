@@ -1,0 +1,140 @@
+# How this site is made
+
+A tour of the technology, the animations and the pictures, with the file to open for each.
+For colours, type and spacing see [DESIGN.md](../DESIGN.md). For titles, sitemap and search see [SEO.md](SEO.md).
+
+## Technology
+
+| What | Used for | Why |
+|---|---|---|
+| [Astro 7](https://astro.build) | Building the pages | Everything is plain HTML before it reaches the visitor. Scripts load only where a page needs them |
+| TypeScript | Content, scripts, the flight | Mistakes in the content stop the build |
+| Plain CSS | All styling | Variables in `src/styles/global.css`, and each component keeps its own styles. No CSS framework |
+| [GSAP](https://gsap.com) with ScrollTrigger | Scroll timeline and the two diagrams | Ties one long timeline to the scroll position |
+| WebGL2, no library | The opening flight and its snow | A 3D library would be many times larger than the 5 KB this takes |
+| Canvas 2D | Snow on other pages, footer snow, the code on the desk monitor | Enough for a few dozen flakes |
+| [Simple Icons](https://simpleicons.org) | Tool logos | Copied into the HTML at build time, so there is nothing to download |
+| [Fontsource](https://fontsource.org) | Funnel Display, Geist, Geist Mono | Fonts come from this site, not from Google |
+| [sharp](https://sharp.pixelplumbing.com) | Share pictures and image files | Runs at build time only |
+| Vercel | Hosting | A push to `main` goes live |
+
+The scripts of the home page are about 57 KB compressed, and 44 KB of that is GSAP.
+
+## The home page, step by step
+
+`src/components/Journey.astro` holds the text and the scroll timeline. `src/scene/flight.ts` draws the pictures.
+
+The section is ten screens tall (`height: 1000vh`), and inside it one screen stays in place (`position: sticky`). As you scroll,
+GSAP moves a single number, `state.stop`, from 0 to 5. Everything else follows that number.
+
+| Stop | Picture | On top of it |
+|---|---|---|
+| 0 | `hero`, an editor | The heading |
+| 1 | `delivery`, a Dockerfile and a pipeline | Tool pins |
+| 2 | `data`, a dotted board | The live request diagram |
+| 3 | `platform`, a lit floor | SkillDeck in five layers |
+| 4 | `desk`, a developer's desk | Text only |
+| 5 | Inside the desk monitor | The working editor |
+
+The timeline holds at each stop, then travels to the next. `scrub: 0.9` lets the picture catch up with the scroll over
+0.9 seconds, which is what makes it feel smooth.
+
+### The camera
+
+- **Moving between pictures.** The camera zooms up to 3.4 times into a point of one picture (`into` in `SHOTS`) while the next fades in between 40% and 66% of the way.
+- **Speed blur.** During the move the shader reads each picture six times along the line to the centre and averages them. A little random noise hides the steps.
+- **Depth.** The lower part of a picture moves more with the pointer than the upper part, because it is nearer.
+- **Entering the monitor.** The four corners of the view travel to the four corners of the screen in the photo (`MONITOR`). A 3x3 matrix (`squareToQuad`) turns any four corners into the right perspective.
+- **The code on the monitor** is typed live on a hidden canvas (`src/scene/editor-screen.ts`) and placed on the screen in the photo. Its colours match the real editor, so arriving there looks seamless.
+
+### The pins
+
+Each pin has a place in the photo, from 0 to 1 across and down. `flight.project()` turns that into a place on the screen for every
+frame, so the pins stay on the picture as the camera moves. Pins that would cover the text or touch an edge are hidden.
+A click opens that tool in the editor.
+
+## The snow
+
+There are three kinds. All stop with the snowflake button, and none falls when the visitor's system asks for less motion.
+
+| Where | File | Flakes (phone) | How |
+|---|---|---|---|
+| Home page | `src/scene/flight.ts` | 260 (120) | Points drawn by the graphics card. Each has a depth: sharp at one distance, larger, softer and fainter nearer and further away |
+| Other pages | `src/layouts/Base.astro` | 30 (14) | One soft flake drawn once, then stamped at different sizes behind the content |
+| Footer | `src/components/Footer.astro` | up to 55 | Falls and settles on the letters of the name |
+
+One slow wind moves all flakes on a page together, each also sways by itself, and the pointer pushes them aside.
+
+**To change the amount**, edit `flakes` in the file above. For size, edit `mix(.018, .038, …)` in `flight.ts`, `size` in `Base.astro` or `r` in `Footer.astro`.
+
+### How snow settles on the name
+
+1. The name is drawn on a hidden canvas exactly where the page shows it.
+2. Reading its pixels column by column gives the upper edge of every letter.
+3. Each column gets a limit: deep on flat tops, almost nothing on steep sides, softened at the corners.
+4. A flake that crosses the edge adds a small rounded heap there, up to the limit.
+5. The pointer sweeps nearby snow away as small puffs that fall under gravity.
+
+## The other animations
+
+| Animation | File | How |
+|---|---|---|
+| Live request diagram | `src/components/DataFlow.astro` | GSAP moves a dot along SVG lines (`getPointAtLength`) and writes each command. The first read misses the cache, the second is answered from it |
+| SkillDeck in five layers | `src/components/Platform.astro` | Real HTML tilted with CSS 3D (`rotateX(56deg) rotateZ(-24deg)`). Changing `--z` opens the stack at one layer |
+| The editor | `src/components/Ide.astro` | Plain script: files, tabs, a Stack view and a terminal. Type `help` in it. Without JavaScript the files are ordinary links |
+| Project data flow | `src/components/Flow.astro` | CSS only: a dot hops between steps, each delayed a little more than the last |
+| Line beside the jobs | `src/pages/index.astro` | CSS scroll timeline (`animation-timeline: view()`), no script |
+| Page changes | `src/styles/global.css` | CSS view transitions. A project's picture grows from the list into its page, because both share the name `project-<slug>` |
+
+Browsers without scroll timelines or view transitions show the same content without that effect.
+
+## Speed and safety nets
+
+- The heading is ordinary HTML over an ordinary image, so it shows before any script runs. The flight loads after that.
+- The first picture loads first, the rest while it is being looked at.
+- If drawing takes longer than 22 ms a frame, the flight lowers its own resolution, step by step.
+- Drawing stops when it is off screen, behind the editor or in a hidden tab.
+- Without WebGL2, without JavaScript, or with less motion, `live` is not set on the page and the stops become normal sections, each over its own picture.
+- If the flight fails to start, the page falls back to the same normal sections.
+- Theme and snow choices are stored in the visitor's browser (`localStorage`). The site has no cookies and no tracking.
+
+## The pictures
+
+`npm run pictures` draws them again, or `npm run pictures apipulse hero` for only some. It needs Chrome.
+
+| Picture | How it is made | Source |
+|---|---|---|
+| Project covers | A small web page with the app's screens in window or phone frames, photographed by Chrome | `scripts/pictures/covers.mjs` |
+| ApiPulse and Counselling Platform covers | The same, with a tilted diagram of the real parts, because their screens are private | `scripts/pictures/covers.mjs` |
+| `hero`, `delivery`, `code` | Real VS Code windows showing Private Storage, tilted with CSS 3D | `scripts/pictures/scenes.html` |
+| `stack` | A wall of tool logos in CSS 3D | `scripts/pictures/make.mjs` |
+| `data`, `platform` | Backgrounds drawn in SVG | `scripts/pictures/make.mjs` |
+| `desk` | A photo from Unsplash. The code on its monitor is added live | Credit in the README |
+| Project screens | Real screens of each app, filled with made-up data | `public/shots/<slug>/` |
+
+Every picture is saved as WebP in two widths, and the browser picks one.
+
+## Content
+
+`src/data/site.ts` and `src/data/projects.ts` hold all text. Other parts are worked out from them:
+
+- `uses.ts` finds which projects use which tool, for the Stack view and the pins.
+- `seo.ts` holds page titles and descriptions.
+- `/projects/<slug>`, its share picture and its sitemap entry are created for every project.
+- `npm run sync` copies the content to portfolio v1, v2 and v3.
+
+### Add a project
+
+1. Add an object to `projects` in `src/data/projects.ts`.
+2. Add its title and description to `src/data/seo.ts`. The build stops if you forget.
+3. Put its screens in `public/shots/<slug>/`, with made-up data only.
+4. Describe its cover in `scripts/pictures/covers.mjs`, then run `npm run pictures <slug>`.
+5. Run `npm run build` to check, then `npm run sync`.
+
+## Publish
+
+```sh
+npm run build        # must finish without errors
+git push             # main goes live on Vercel
+npm run sync         # after a content change, then commit and push v1, v2 and v3
+```

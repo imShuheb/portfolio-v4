@@ -40,7 +40,7 @@ for (const img of phones.length ? [] : images) {
 }
 ---
 
-<Base title={p.title} description={p.tagline}>
+<Base image={{ src: `/og/${p.slug}.jpg`, alt: p.cover }}>
   <section class="wrap head">
     <p class="back"><a href="/projects">All projects</a></p>
     <h1>{p.title}</h1>

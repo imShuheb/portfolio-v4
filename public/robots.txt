@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://imshuheb.in/sitemap.xml

@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0}body{width:1280px;height:720px;overflow:hidden;background:#070d1f;position:relative}
+.s{display:none;position:absolute;inset:0;overflow:hidden;perspective:1500px}
+.win{position:absolute;border-radius:10px;overflow:hidden;box-shadow:0 60px 120px rgb(0 0 0/.75),0 0 0 1px rgb(150 180 255/.22),0 -1px 0 rgb(200 220 255/.35)}
+.win img{display:block;width:100%}.win:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgb(190 210 255/.13),transparent 32%,transparent 60%,rgb(4 8 20/.55))}
+.glow{position:absolute;border-radius:50%;filter:blur(90px)}
+.floor{position:absolute;inset:0;transform-style:preserve-3d}
+#stack .plane{position:absolute;left:50%;top:50%;width:1500px;margin:-560px 0 0 -560px;display:grid;grid-template-columns:repeat(9,150px);gap:20px;transform:rotateX(52deg) rotateZ(-32deg);transform-style:preserve-3d}
+.t{height:150px;border-radius:26px;position:relative;transform-style:preserve-3d;background:linear-gradient(145deg,#24376d,#101b3d 70%);box-shadow:inset 1.5px 1.5px 0 rgb(170 195 255/.5),inset -1px -1px 0 rgb(0 0 0/.5),-3px 4px 0 #0b1430,-6px 8px 0 #0a122b,-9px 12px 0 #091026,-30px 44px 50px rgb(0 0 0/.7)}
+.t.on{background:linear-gradient(145deg,color-mix(in srgb,var(--c) 34%,#203264),color-mix(in srgb,var(--c) 10%,#0f1a3a) 75%);box-shadow:inset 1.5px 1.5px 0 color-mix(in srgb,var(--c) 60%,#fff),inset -1px -1px 0 rgb(0 0 0/.4),-3px 4px 0 #0b1430,-6px 8px 0 #0a122b,-9px 12px 0 #091026,-30px 44px 50px rgb(0 0 0/.7),0 0 70px color-mix(in srgb,var(--c) 38%,transparent)}
+.t svg{position:absolute;inset:39px;width:72px;fill:var(--c);filter:drop-shadow(0 0 14px color-mix(in srgb,var(--c) 60%,transparent))}
+.t:not(.on) svg{opacity:.62}
+.shade{position:absolute;inset:0}
+</style>
+<div class=s id=hero><i class=glow style="left:640px;top:-160px;width:760px;height:560px;background:#1f3f8f;opacity:.6"></i><i class=glow style="left:980px;top:480px;width:480px;height:320px;background:#8a4a1c;opacity:.35"></i>
+<div class=win style="width:900px;left:560px;top:-150px;transform:rotateY(-26deg) rotateX(9deg) rotateZ(3deg) translateZ(-420px);filter:blur(2px) brightness(.8)"><img src="sources/editor-back.webp"></div>
+<div class=win style="width:980px;left:500px;top:104px;transform:rotateY(-26deg) rotateX(9deg) rotateZ(3deg)"><img src="sources/editor-front.webp"></div></div>
+<div class=s id=delivery><i class=glow style="left:520px;top:-120px;width:820px;height:520px;background:#17559a;opacity:.55"></i><i class=glow style="left:300px;top:520px;width:560px;height:300px;background:#26407f;opacity:.6"></i>
+<div class=win style="width:960px;left:452px;top:112px;transform:rotateY(22deg) rotateX(7deg) rotateZ(-2.5deg)"><img src="sources/editor-delivery.webp"></div></div>
+<div class=s id=code><i class=glow style="left:560px;top:-160px;width:820px;height:560px;background:#1f4596;opacity:.6"></i>
+<div class=win style="width:1500px;left:330px;top:-90px;transform:rotateX(34deg) rotateZ(-14deg) rotateY(8deg)"><img src="sources/editor-back.webp"></div><div class=shade style="backdrop-filter:blur(5px);mask:linear-gradient(200deg,#000,transparent 30%)"></div></div>
+<div class=s id=stack><i class=glow style="left:560px;top:80px;width:700px;height:560px;background:#1d3a86;opacity:.6"></i><div class=plane></div><div class=shade style="background:radial-gradient(ellipse at 62% 52%,transparent 35%,rgb(5 9 22/.82) 88%)"></div></div>
+
+<script>/* TILES */
+document.getElementById(location.hash.slice(1)).style.display = "block"</script>

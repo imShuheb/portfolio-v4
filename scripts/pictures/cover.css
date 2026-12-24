@@ -1,0 +1,23 @@
+@font-face{font-family:G;src:url("file:///D:/Some Code/portfolio-v4/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2");font-weight:100 900}
+*{box-sizing:border-box;margin:0}
+body{position:relative;width:1500px;height:800px;overflow:hidden;font-family:G,sans-serif;color:#f4f7ff;
+ background:radial-gradient(900px 620px at 74% 8%,var(--glow),transparent 72%),radial-gradient(800px 600px at 8% 100%,var(--deep),transparent 70%),#0a1430}
+body::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 1.5px 1.5px,rgb(190 210 255/.2) 1.5px,transparent 2px) 0 0/26px 26px;mask:linear-gradient(200deg,#000,transparent 65%)}
+.win,.phone{position:absolute;overflow:hidden;box-shadow:0 0 0 1px rgb(255 255 255/.14),0 50px 90px -20px rgb(0 0 0/.65),0 18px 36px rgb(0 0 0/.35)}
+.win{border-radius:12px;background:#fff}
+.win img,.phone img{display:block;width:100%}
+.win i{display:flex;gap:8px;align-items:center;height:34px;padding:0 15px;background:#e9edf5}
+.win u{width:11px;height:11px;border-radius:50%;background:#c3cbdb}
+.win.dark i{background:#1b2338}.win.dark u{background:#465374}
+.phone{padding:9px;border-radius:46px;background:#0b0f1c;box-shadow:0 0 0 2px #46506b,0 50px 90px -16px rgb(0 0 0/.7),0 18px 36px rgb(0 0 0/.4)}
+.phone img{border-radius:38px}
+.plane{position:absolute;left:150px;top:-6px;width:1200px;height:760px;transform:perspective(2600px) rotateX(48deg) rotateZ(-24deg) scale(1.04)}
+.wires{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#ffb066;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.wires .glow{stroke-width:18;opacity:.25;filter:blur(8px)}
+.tile{position:absolute;display:grid;grid-template-columns:auto 1fr;column-gap:22px;align-content:center;align-items:center;width:310px;height:176px;padding:0 28px;border-radius:26px;translate:-50% -50%;
+ background:linear-gradient(150deg,#31498f,#14224f 75%);box-shadow:inset 2px 2px 0 rgb(190 210 255/.45),-4px 8px 0 #0b1535,-8px 16px 0 #081029,-26px 50px 60px rgb(0 0 0/.5)}
+.tile.hot{background:linear-gradient(150deg,color-mix(in srgb,var(--c) 52%,#31498f),#1a2858 80%)}
+.tile svg{grid-row:span 2;width:68px;fill:var(--c)}
+.tile .line{fill:none;stroke:var(--c);stroke-width:1.6;stroke-linecap:round}
+.tile b{align-self:end;font-size:31px;font-weight:650;letter-spacing:-.02em;line-height:1.15}
+.tile span{align-self:start;color:#b7c6e8;font-size:21px}

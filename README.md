@@ -5,6 +5,12 @@ Live at [imshuheb.in](https://imshuheb.in).
 
 Built with [Astro](https://astro.build). Static output, no client framework, no CSS framework. The opening flight on the home page is drawn with plain WebGL2 and driven by scroll with [GSAP](https://gsap.com).
 
+## Documentation
+
+- [How it works](docs/HOW-IT-WORKS.md): the technology, every animation and how the pictures are made
+- [Search and link previews](docs/SEO.md): titles, descriptions, structured data and the sitemap
+- [Design](DESIGN.md): colours, type, spacing and components
+
 ## Run it
 
 Requires Node.js 22.23 or later.
@@ -14,20 +20,23 @@ npm install
 npm run dev       # http://localhost:4321
 npm run build     # static site in dist/
 npm run preview   # serve the build locally
+npm run sync      # copy the content to portfolio v1, v2 and v3
+npm run pictures  # draw the covers and scenes again (needs Chrome)
 ```
 
 ## Edit content
 
-All content lives in two files. Pages read from them, so most changes never touch a page.
+Content lives in these files. Pages read from them, so most changes never touch a page.
 
 | File | What it holds |
 |---|---|
 | `src/data/site.ts` | Name, contact links, résumé path, experience, toolbox |
 | `src/data/projects.ts` | Every project and its case study |
+| `src/data/seo.ts` | Title and description of every page |
 
 The older portfolios (v1, v2, v3) show the same content. After a change, run `npm run sync`: it writes `content.json`, the project pictures and the résumé into `../portfolio`, `../portfolio-v2` and `../portfolio-v3/portfolio-v3`. Then commit and push each one.
 
-To add a project, add an object to `projects` in `src/data/projects.ts`. Its page at `/projects/<slug>` is generated automatically. Its cover goes in `public/shots/covers/` as `<slug>.webp` (1800x960) and `<slug>-900.webp` (900x480), and its screens in `public/shots/<slug>/`. Fill screens with made-up data.
+To add a project, follow [these steps](docs/HOW-IT-WORKS.md#add-a-project).
 
 ## Structure
 
@@ -37,6 +46,7 @@ src/
     site.ts, projects.ts           the content
     uses.ts                        works out which projects use which tool
     icons.ts                       brand icons
+    seo.ts                         page titles, descriptions and structured data
   scene/
     flight.ts                      the opening flight: five pictures, soft snow, transitions (WebGL2)
     editor-screen.ts               the code on the desk monitor
@@ -50,13 +60,17 @@ src/
     Flow.astro                     animated data flow diagram
     PhotoHead.astro                picture header on the SkillDeck and About pages
     Thumb.astro, Toolbox.astro
-  pages/                           home, SkillDeck, projects, about, 404
+  pages/                           home, SkillDeck, projects, about, 404, sitemap, share pictures
   styles/global.css                design tokens and shared styles
 public/
   shots/                           project covers and screens
   photos/                          large pictures, 2560px and 1280px wide
   og.jpg                           preview image for shared links
+  robots.txt, favicon.svg, apple-touch-icon.png
   Mohammed_Shuheb.pdf              résumé
+scripts/
+  sync.mjs                         copies the content to the older portfolios
+  pictures/                        draws the covers and scenes
 ```
 
 The home page works without JavaScript or WebGL, and with reduced motion turned on: the captions and the project list become ordinary sections.
