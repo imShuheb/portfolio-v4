@@ -106,7 +106,7 @@ const groups = [
     const raw = top.map((t, i) => {
       if (!t) return 0;
       const a = top[i - 2] || t, b = top[i + 2] || t;
-      return Math.max(3, size * 0.075) * Math.max(0, 1 - Math.abs(b - a) / (STEP * 4) / 1.5);
+      return Math.max(3, size * 0.05) * Math.max(0, 1 - Math.abs(b - a) / (STEP * 4) / 1.5);
     });
     // Soften the limits so drifts have rounded shoulders.
     const reach = Math.max(1, Math.round(size / 38));
@@ -138,7 +138,7 @@ const groups = [
       lines.set(baseline, [...(lines.get(baseline) ?? []), { text: word.textContent!.trim(), x }]);
     }
     ledges = [...lines].map(([baseline, words]) => ledge(style, size, baseline, words));
-    flakes = Array.from({ length: Math.round(Math.min(110, w / 11)) }, () => drop(Math.random() * h));
+    flakes = Array.from({ length: Math.round(Math.min(55, w / 22)) }, () => drop(Math.random() * h));
   }
   // One soft flake, stamped at every size.
   const stamp = document.createElement("canvas");
@@ -149,7 +149,7 @@ const groups = [
   ink.fillStyle = glow;
   ink.fillRect(0, 0, 64, 64);
   const drop = (y: number): Flake => ({
-    x: Math.random() * w, y, r: 1.2 + Math.random() ** 2 * 3.4, v: 38 + Math.random() * 46, phase: Math.random() * 6.3,
+    x: Math.random() * w, y, r: 1 + Math.random() ** 2 * 2.2, v: 38 + Math.random() * 46, phase: Math.random() * 6.3,
   });
 
   function settle({ top, cap, snow }: Ledge, x: number, r: number) {

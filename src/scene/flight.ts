@@ -121,11 +121,11 @@ void main(){
   gl_Position = vec4(p / vec2(aspect, 1.), 0., 1.);
   // How far out of focus: nothing at a depth of about 1.9.
   soft = clamp(depth < 1.9 ? (1.9 - depth) / 1.2 : (depth - 1.9) / 4., 0., 1.);
-  float size = height * mix(.026, .056, seed.w * seed.w) / depth;
-  gl_PointSize = clamp(size * (1. + soft * 1.1), 3., height * .1);
+  float size = height * mix(.018, .038, seed.w * seed.w) / depth;
+  gl_PointSize = clamp(size * (1. + soft * 1.1), 3., height * .06);
   // A falling flake leans into its own path.
   lean = vec2(cos(sway) * .22 + cos(time * .21) * .1, 1.);
-  a = smoothstep(0., .1, z) * smoothstep(1., .8, z) * mix(1., .26, sqrt(soft)) * mix(.65, 1., fract(seed.w * 37.));
+  a = smoothstep(0., .1, z) * smoothstep(1., .8, z) * mix(.9, .16, sqrt(soft)) * mix(.65, 1., fract(seed.w * 37.));
 }`;
 const SNOW_FS = `#version 300 es
 precision highp float;
@@ -210,7 +210,7 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
   const toMonitor = new Float32Array(transpose(invert(fromMonitor)));
 
   /* snow */
-  const flakes = small ? 260 : 580;
+  const flakes = small ? 120 : 260;
   gl.bindVertexArray(gl.createVertexArray());
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(flakes * 4).map(Math.random), gl.STATIC_DRAW);
