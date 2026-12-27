@@ -13,15 +13,29 @@
 .t svg{position:absolute;inset:39px;width:72px;fill:var(--c);filter:drop-shadow(0 0 14px color-mix(in srgb,var(--c) 60%,transparent))}
 .t:not(.on) svg{opacity:.62}
 .shade{position:absolute;inset:0}
+/* By day: the same scenes on a light background. The editor windows stay dark. */
+.day{background:linear-gradient(160deg,#f3f7fc,#dde8f6)}
+.day .glow{background:var(--day)!important;opacity:.9!important}
+.day .win{box-shadow:0 50px 90px rgb(38 66 118/.38),0 12px 28px rgb(38 66 118/.22),0 0 0 1px rgb(20 36 74/.5)}
+.day .win:after{background:linear-gradient(115deg,rgb(190 210 255/.13),transparent 32%)}
+.day .far{opacity:.5}
+/* Further right, so dark text beside them stays on the light part. */
+.day #hero .win{translate:245px 0}.day #delivery .win{scale:.82;transform-origin:86% 50%}.day #code .win{scale:.6;transform-origin:100% 0;translate:-330px 16px}
+.day .t,.day .t.on{background:linear-gradient(145deg,#fff,#e4ecf8 75%);box-shadow:inset 1.5px 1.5px 0 #fff,-3px 4px 0 #c6d4ea,-6px 8px 0 #b9c9e3,-9px 12px 0 #adbfdc,-30px 44px 50px rgb(38 66 118/.3)}
+.day .t.on{background:linear-gradient(145deg,#fff,color-mix(in srgb,var(--c) 20%,#f1f6fd) 85%)}
+.day .t svg{filter:none}
+.day #stack .shade{background:radial-gradient(ellipse at 62% 52%,transparent 45%,rgb(226 235 247/.8) 92%)!important}
 </style>
-<div class=s id=hero><i class=glow style="left:640px;top:-160px;width:760px;height:560px;background:#1f3f8f;opacity:.6"></i><i class=glow style="left:980px;top:480px;width:480px;height:320px;background:#8a4a1c;opacity:.35"></i>
-<div class=win style="width:900px;left:560px;top:-150px;transform:rotateY(-26deg) rotateX(9deg) rotateZ(3deg) translateZ(-420px);filter:blur(2px) brightness(.8)"><img src="sources/editor-back.webp"></div>
+<div class=s id=hero><i class=glow style="left:640px;top:-160px;width:760px;height:560px;--day:#b9d1f7;background:#1f3f8f;opacity:.6"></i><i class=glow style="left:980px;top:480px;width:480px;height:320px;--day:#fbdcc0;background:#8a4a1c;opacity:.35"></i>
+<div class="win far" style="width:900px;left:560px;top:-150px;transform:rotateY(-26deg) rotateX(9deg) rotateZ(3deg) translateZ(-420px);filter:blur(2px) brightness(.8)"><img src="sources/editor-back.webp"></div>
 <div class=win style="width:980px;left:500px;top:104px;transform:rotateY(-26deg) rotateX(9deg) rotateZ(3deg)"><img src="sources/editor-front.webp"></div></div>
-<div class=s id=delivery><i class=glow style="left:520px;top:-120px;width:820px;height:520px;background:#17559a;opacity:.55"></i><i class=glow style="left:300px;top:520px;width:560px;height:300px;background:#26407f;opacity:.6"></i>
+<div class=s id=delivery><i class=glow style="left:520px;top:-120px;width:820px;height:520px;--day:#b7d6f8;background:#17559a;opacity:.55"></i><i class=glow style="left:300px;top:520px;width:560px;height:300px;--day:#c9d8f8;background:#26407f;opacity:.6"></i>
 <div class=win style="width:960px;left:452px;top:112px;transform:rotateY(22deg) rotateX(7deg) rotateZ(-2.5deg)"><img src="sources/editor-delivery.webp"></div></div>
-<div class=s id=code><i class=glow style="left:560px;top:-160px;width:820px;height:560px;background:#1f4596;opacity:.6"></i>
+<div class=s id=code><i class=glow style="left:560px;top:-160px;width:820px;height:560px;--day:#bcd3f7;background:#1f4596;opacity:.6"></i>
 <div class=win style="width:1500px;left:330px;top:-90px;transform:rotateX(34deg) rotateZ(-14deg) rotateY(8deg)"><img src="sources/editor-back.webp"></div><div class=shade style="backdrop-filter:blur(5px);mask:linear-gradient(200deg,#000,transparent 30%)"></div></div>
-<div class=s id=stack><i class=glow style="left:560px;top:80px;width:700px;height:560px;background:#1d3a86;opacity:.6"></i><div class=plane></div><div class=shade style="background:radial-gradient(ellipse at 62% 52%,transparent 35%,rgb(5 9 22/.82) 88%)"></div></div>
+<div class=s id=stack><i class=glow style="left:560px;top:80px;width:700px;height:560px;--day:#c3d7f8;background:#1d3a86;opacity:.6"></i><div class=plane></div><div class=shade style="background:radial-gradient(ellipse at 62% 52%,transparent 35%,rgb(5 9 22/.82) 88%)"></div></div>
 
 <script>/* TILES */
-document.getElementById(location.hash.slice(1)).style.display = "block"</script>
+const [name, day] = location.hash.slice(1).split("-");
+if (day) document.body.className = "day";
+document.getElementById(name).style.display = "block"</script>

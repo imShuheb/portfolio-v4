@@ -1,6 +1,5 @@
 ---
-// Page header on a full-width photograph. The photo is a night scene in both themes,
-// so everything placed on it uses the night colours.
+// Page header on a full-width picture, which has a version for each theme.
 interface Props {
   /** File name in public/photos, without the size or extension. */
   photo: string;
@@ -14,22 +13,36 @@ const { photo, focus = "center", tint = "38%" } = Astro.props;
 
 <section class="photo-head" style={`--reach:${tint}`}>
   <img
-    src={`/photos/${photo}.webp`}
-    srcset={`/photos/${photo}-1280.webp 1280w, /photos/${photo}.webp 2560w`}
+    data-photo={photo}
     sizes="(max-aspect-ratio: 1/1) 110vh, 100vw"
     alt=""
     fetchpriority="high"
     style={`object-position:${focus}`}
   />
+  <script is:inline>showPhoto(document.currentScript.previousElementSibling)</script>
+  <noscript><img src={`/photos/${photo}-light.webp`} alt="" style={`object-position:${focus}`} /></noscript>
   <div class="wrap">
     <slot />
   </div>
 </section>
 
+<script>
+  // The picture leans away from the pointer, like the flight on the home page.
+  const head = document.querySelector<HTMLElement>(".photo-head")!;
+  if (matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches) {
+    const picture = head.querySelector("img")!;
+    head.addEventListener("pointermove", (e) => {
+      const x = e.clientX / head.clientWidth - 0.5;
+      const y = (e.clientY - head.getBoundingClientRect().top) / head.clientHeight - 0.5;
+      picture.style.translate = `${(-x * 3.4).toFixed(2)}% ${(-y * 3.4).toFixed(2)}%`;
+    }, { passive: true });
+    head.addEventListener("pointerleave", () => (picture.style.translate = ""));
+  }
+</script>
+
 <style>
   .photo-head {
-    --ink: #ffffff;
-    --muted: #cfdbf0;
+    --dusk: 238 243 249;
     position: relative;
     isolation: isolate;
     display: flex;
@@ -38,8 +51,13 @@ const { photo, focus = "center", tint = "38%" } = Astro.props;
     min-height: 80svh;
     padding-block: var(--s8) clamp(32px, 6vh, 64px);
     overflow: hidden;
-    background: #0a1228;
+    background: rgb(var(--dusk));
     color: var(--ink);
+  }
+  :global([data-theme="dark"]) .photo-head {
+    --ink: #ffffff;
+    --muted: #cfdbf0;
+    --dusk: 6 12 30;
   }
   img {
     position: absolute;
@@ -48,23 +66,32 @@ const { photo, focus = "center", tint = "38%" } = Astro.props;
     width: 100%;
     height: 100%;
     object-fit: cover;
+    /* A little larger than its frame, so there is room to move. */
+    scale: 1.04;
+    transition: translate 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
-  /* Dusk settling from the bottom left, where the text sits. */
+  /* Dusk by night and haze by day, settling from the bottom left, where the text sits. */
   .photo-head::after {
     content: "";
     position: absolute;
     inset: 0;
     z-index: -1;
     background:
-      linear-gradient(0deg, rgb(6 12 30 / 0.94) 0%, rgb(6 12 30 / 0.8) 32%, rgb(6 12 30 / 0.2) 72%, rgb(6 12 30 / 0) 100%),
-      linear-gradient(90deg, rgb(6 12 30 / 0.5) 0%, rgb(6 12 30 / 0.24) 45%, transparent 75%);
+      linear-gradient(0deg, rgb(var(--dusk) / 0.94) 0%, rgb(var(--dusk) / 0.8) 32%, rgb(var(--dusk) / 0.2) 72%, rgb(var(--dusk) / 0) 100%),
+      linear-gradient(90deg, rgb(var(--dusk) / 0.5) 0%, rgb(var(--dusk) / 0.24) 45%, transparent 75%);
+  }
+  :global([data-theme="light"]) .photo-head::after {
+    background: linear-gradient(0deg, rgb(var(--dusk) / 0.95) 0%, rgb(var(--dusk) / 0.82) 32%, rgb(var(--dusk) / 0.1) 62%, transparent 76%);
   }
   .photo-head + :global(.section) {
     border-top: 0;
   }
   @media (max-width: 640px) {
     .photo-head::after {
-      background: linear-gradient(0deg, rgb(6 12 30 / 0.95) 0%, rgb(6 12 30 / 0.82) var(--reach), rgb(6 12 30 / 0.15) 100%);
+      background: linear-gradient(0deg, rgb(var(--dusk) / 0.95) 0%, rgb(var(--dusk) / 0.82) var(--reach), rgb(var(--dusk) / 0.15) 100%);
+    }
+    :global([data-theme="light"]) .photo-head::after {
+      background: linear-gradient(0deg, rgb(var(--dusk) / 0.95) 0%, rgb(var(--dusk) / 0.9) calc(var(--reach) + 10%), transparent calc(var(--reach) + 32%));
     }
   }
 </style>

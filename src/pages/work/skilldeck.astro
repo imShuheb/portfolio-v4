@@ -33,6 +33,27 @@ const layers = [
   },
 ];
 
+// Requests a visitor can send through the layers. `uses` names items from `layers` above.
+const requests = [
+  {
+    name: "A learner opens a course",
+    uses: ["React", "TypeScript", "API gateway", "Sessions and JWT", "Tenant pinning", "Rate limits", "LMS", "A MongoDB database per customer", "Redis", "Kubernetes", "Cloudflare"],
+    story: "The gateway checks the session and pins the request to one customer. The LMS reads the course from that customer's own database, Redis keeps busy records close, and Cloudflare serves the video.",
+  },
+  {
+    name: "A payment is confirmed",
+    uses: ["API gateway", "Tenant pinning", "Rate limits", "Payments", "LMS", "Notifications", "PostgreSQL", "RabbitMQ", "A MongoDB database per customer", "Kubernetes"],
+    story: "Payments saves it in PostgreSQL and puts the follow-up work on RabbitMQ. From there the learner is enrolled and the welcome message goes out, without anyone doing it by hand.",
+  },
+  {
+    name: "A visitor becomes a lead",
+    uses: ["Next.js", "TypeScript", "API gateway", "Tenant pinning", "Rate limits", "CRM", "A MongoDB database per customer", "Kubernetes"],
+    story: "A visitor on a customer's website leaves their details. The gateway works out whose site it is, and the CRM saves the lead in that customer's own database.",
+  },
+];
+const known = new Set(layers.flatMap((l) => l.items));
+for (const r of requests) for (const u of r.uses) if (!known.has(u)) throw new Error(`"${u}" is not in a SkillDeck layer`);
+
 const areas = [
   {
     title: "Frontend engineering",
@@ -113,6 +134,13 @@ const areas = [
           <p>
             A simplified view of the layers I work in. Every request comes through one gateway, which checks who is asking and pins them to their own account before any service sees it.
           </p>
+          <div class="ask" data-requests={JSON.stringify(requests)}>
+            <p id="ask-label">Send a request through it:</p>
+            <div role="group" aria-labelledby="ask-label">
+              {requests.map((r) => <button type="button" aria-pressed="false">{r.name}</button>)}
+            </div>
+            <p class="story" aria-live="polite"></p>
+          </div>
         </div>
         <div class="tower">
           <ol class="layers" aria-label="Platform layers, top to bottom">
@@ -174,6 +202,39 @@ const areas = [
 
   gsap.registerPlugin(ScrollTrigger);
 
+  // Sending a request lights the parts that handle it, one layer after another.
+  const ask = document.querySelector<HTMLElement>(".ask")!;
+  const requests: { name: string; uses: string[]; story: string }[] = JSON.parse(ask.dataset.requests!);
+  const layers = [...document.querySelectorAll<HTMLElement>(".layers > li")];
+  const buttons = [...ask.querySelectorAll("button")];
+  const story = ask.querySelector<HTMLElement>(".story")!;
+  let sent = -1;
+  let timers: number[] = [];
+  /** Scrolls to where all layers stand, when the scroll timeline below is running. */
+  let assemble = () => {};
+
+  function send(n: number) {
+    sent = n === sent ? -1 : n;
+    timers.forEach(clearTimeout);
+    timers = [];
+    buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === sent)));
+    document.querySelector(".tower")!.classList.toggle("asked", sent >= 0);
+    layers.forEach((l) => l.querySelectorAll(".hit").forEach((el) => el.classList.remove("hit")));
+    layers.forEach((l) => l.classList.remove("hit"));
+    story.textContent = sent < 0 ? "" : requests[sent].story;
+    if (sent < 0) return;
+    assemble();
+    const { uses } = requests[sent];
+    const pace = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 420;
+    let turn = 0;
+    for (const layer of layers) {
+      const parts = [...layer.querySelectorAll("li")].filter((el) => uses.includes(el.textContent!.trim()));
+      if (!parts.length) continue;
+      timers.push(window.setTimeout(() => [layer, ...parts].forEach((el) => el.classList.add("hit")), turn++ * pace));
+    }
+  }
+  buttons.forEach((b, i) => b.addEventListener("click", () => send(i)));
+
   // Same condition as the .arch media query below: only then is the section tall enough to scrub.
   gsap.matchMedia().add("(min-width: 961px) and (min-height: 680px) and (prefers-reduced-motion: no-preference)", () => {
     const tower = document.querySelector<HTMLElement>(".tower")!;
@@ -200,6 +261,13 @@ const areas = [
       if (i < slabs.length - 1) tl.to(slab, { "--lit": 0, duration: step * 0.5 }, start + step * (i + 1));
     });
     tl.to({}, { duration: 0.4 });
+
+    assemble = () => {
+      const st = tl.scrollTrigger!;
+      const built = st.start + (st.end - st.start) * (start / tl.duration());
+      if (scrollY < built - 4) scrollTo({ top: built, behavior: "smooth" });
+    };
+    return () => (assemble = () => {});
   });
 </script>
 
@@ -227,11 +295,31 @@ const areas = [
     line-height: 1.15;
   }
 
-  /* A night section in both themes: one family of blues, amber only for the request. */
+  /* One family of blues, the accent only for the request. */
   .arch {
     padding-block: var(--s8);
-    background: #0a1228;
-    color: #e9f0fb;
+    --rule: 58 92 160;
+    --rest: 0.55;
+    --base: #dfe9f7;
+    --hover: #cddcf2;
+    --l1: #ffffff;
+    --l2: #f8fafe;
+    --l3: #f1f6fd;
+    --l4: #eaf1fb;
+    --l5: #e4ecf9;
+    background: var(--base);
+    color: var(--ink);
+  }
+  :global([data-theme="dark"]) .arch {
+    --rule: 168 194 245;
+    --rest: 0.38;
+    --base: #0a1228;
+    --hover: #17284d;
+    --l1: #1f3563;
+    --l2: #1b2e58;
+    --l3: #17284d;
+    --l4: #132242;
+    --l5: #101c38;
   }
   .arch-grid {
     display: grid;
@@ -240,9 +328,60 @@ const areas = [
   }
   .arch p {
     margin-top: var(--s3);
-    color: #a9b8d6;
+    color: var(--muted);
     font-size: 0.9375rem;
     line-height: 1.55;
+  }
+  .ask {
+    display: none;
+    margin-top: var(--s5);
+  }
+  :global(.js) .ask {
+    display: block;
+  }
+  .ask [role="group"] {
+    display: grid;
+    gap: var(--s2);
+    margin-top: var(--s3);
+  }
+  .ask button {
+    min-height: 44px;
+    padding: var(--s2) var(--s4);
+    border: 1px solid rgb(var(--rule) / 0.32);
+    border-radius: var(--r1);
+    background: transparent;
+    color: var(--ink);
+    font: 500 0.9375rem/1.3 var(--sans);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 150ms, background 150ms;
+  }
+  .ask button:hover {
+    background: var(--hover);
+  }
+  .ask button[aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .ask .story {
+    min-height: 11.5em;
+    font-size: 0.875rem;
+  }
+  .layers > li,
+  .layers ul li {
+    transition: opacity 250ms, color 250ms;
+  }
+  .layers > li.hit {
+    --lit: 1 !important;
+  }
+  .asked .layers ul li:not(.hit) {
+    opacity: var(--rest);
+  }
+  .layers ul li.hit {
+    color: var(--accent);
+  }
+  .asked .request {
+    opacity: 0;
   }
   .tower {
     position: relative;
@@ -253,7 +392,7 @@ const areas = [
   }
   .layers > li {
     --lit: 0;
-    --edge: color-mix(in srgb, #ffb066 calc(var(--lit) * 100%), rgb(168 194 245 / 0.2));
+    --edge: color-mix(in srgb, var(--accent) calc(var(--lit) * 100%), rgb(var(--rule) / 0.22));
     display: grid;
     grid-template-columns: 180px minmax(0, 1fr);
     gap: var(--s8);
@@ -264,18 +403,18 @@ const areas = [
     border-radius: 6px;
     background: var(--depth);
   }
-  .layers > li:nth-child(1) { --depth: #1f3563; }
-  .layers > li:nth-child(2) { --depth: #1b2e58; }
-  .layers > li:nth-child(3) { --depth: #17284d; }
-  .layers > li:nth-child(4) { --depth: #132242; }
-  .layers > li:nth-child(5) { --depth: #101c38; }
+  .layers > li:nth-child(1) { --depth: var(--l1); }
+  .layers > li:nth-child(2) { --depth: var(--l2); }
+  .layers > li:nth-child(3) { --depth: var(--l3); }
+  .layers > li:nth-child(4) { --depth: var(--l4); }
+  .layers > li:nth-child(5) { --depth: var(--l5); }
   .layer-name strong {
     display: block;
     font: 600 1.25rem/1.2 var(--display);
-    color: color-mix(in srgb, #ffb066 calc(var(--lit) * 100%), #ffffff);
+    color: color-mix(in srgb, var(--accent) calc(var(--lit) * 100%), var(--ink));
   }
   .layer-name span {
-    color: #a9b8d6;
+    color: var(--muted);
     font-size: 0.875rem;
   }
   .layers ul {
@@ -294,7 +433,7 @@ const areas = [
   .trail {
     position: absolute;
     inset: 0;
-    background: linear-gradient(rgb(255 176 102 / 0.25), rgb(255 176 102 / 0.8));
+    background: linear-gradient(color-mix(in srgb, var(--accent) 25%, transparent), color-mix(in srgb, var(--accent) 80%, transparent));
     transform-origin: top;
   }
   .packet {
@@ -304,8 +443,8 @@ const areas = [
     width: 9px;
     height: 9px;
     border-radius: 50%;
-    background: #ffc48c;
-    box-shadow: 0 0 16px 3px rgb(255 176 102 / 0.55);
+    background: var(--accent);
+    box-shadow: 0 0 16px 3px color-mix(in srgb, var(--accent) 45%, transparent);
     visibility: hidden;
   }
 
@@ -362,6 +501,13 @@ const areas = [
     }
     .arch p {
       max-width: var(--measure);
+    }
+    .ask [role="group"] {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .ask .story {
+      min-height: 6em;
     }
     .meta {
       grid-template-columns: repeat(2, minmax(0, 1fr));

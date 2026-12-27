@@ -1,0 +1,565 @@
+---
+// The projects as boxes on a shelf. Scrolling takes them out one after another and turns each to
+// its cover; the pointer moves the viewer's head. Without JavaScript, or with reduced motion, the
+// same list is a plain grid of covers.
+// On the projects page the shelf is pinned while it is scrolled through. Elsewhere (`pinned={false}`)
+// it scrolls by with the page, and pointing at a box is enough to take it out.
+import { projects } from "../data/projects";
+import { covers } from "../../scripts/pictures/covers.mjs";
+
+interface Props {
+  pinned?: boolean;
+}
+const { pinned = true } = Astro.props;
+const Name = pinned ? "h2" : "h3";
+
+const glow = (slug: string) => (covers as Record<string, { glow: string }>)[slug]?.glow ?? "#1f4fae";
+---
+
+<section class:list={["shelf", pinned ? "pinned" : "browse"]} id="shelf" aria-label={pinned ? "Projects" : "Project shelf"} style={`--n:${projects.length}`}>
+  <script is:inline>
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.getElementById("shelf").classList.add("live");
+  </script>
+  <div class="stage">
+    <ul>
+      {
+        projects.map((p, i) => (
+          <li class:list={{ on: i === 0 }} data-tools={p.stack.length} style={`--glow:${glow(p.slug)}`}>
+            <a class="box" href={`/projects/${p.slug}`} aria-label={p.title} draggable="false">
+              <span class="under" />
+              <span class="back" />
+              <span class="spine" aria-hidden="true">
+                <b>{p.title}</b>
+                <i>{p.year.slice(-4)}</i>
+              </span>
+              <img
+                style={pinned ? `view-transition-name:project-${p.slug}` : undefined}
+                data-name={`project-${p.slug}`}
+                src={`/shots/covers/${p.slug}.webp`}
+                srcset={`/shots/covers/${p.slug}-900.webp 900w, /shots/covers/${p.slug}.webp 1800w`}
+                sizes="(max-width: 640px) 90vw, 820px"
+                alt=""
+                width="1800"
+                height="960"
+                loading={pinned && i === 0 ? "eager" : "lazy"}
+                draggable="false"
+              />
+              <span class="shade" />
+            </a>
+            <div class="text">
+              <div>
+                <Name class="name display">{p.title}</Name>
+                <p class="tagline">{p.tagline}</p>
+              </div>
+              <div>
+                <p class="facts">
+                  {p.kind}, {p.year}
+                  <br />
+                  {p.stack.slice(0, 4).join(", ")}
+                </p>
+                <a class="open" href={`/projects/${p.slug}`} aria-label={`Read the case study: ${p.title}`}>
+                  Read the case study
+                </a>
+              </div>
+            </div>
+          </li>
+        ))
+      }
+      <li class="plank" role="presentation" aria-hidden="true"><span></span><span></span></li>
+    </ul>
+  </div>
+</section>
+
+<script>
+  const section = document.getElementById("shelf")!;
+  const stage = section.querySelector<HTMLElement>(".stage")!;
+  const list = stage.querySelector("ul")!;
+  const items = [...list.querySelectorAll<HTMLElement>("li:not(.plank)")].map((li) => ({
+    li,
+    box: li.querySelector<HTMLElement>(".box")!,
+    text: li.querySelector<HTMLElement>(".text")!,
+    shade: li.querySelector<HTMLElement>(".shade")!,
+    spine: li.querySelector<HTMLElement>(".spine")!,
+    // More tools, thicker box.
+    bulk: 0.85 + Number(li.dataset.tools) * 0.05,
+    thick: 0,
+    peek: 0,
+  }));
+  const last = items.length - 1;
+  const pinned = section.classList.contains("pinned");
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const GAP = 3;
+  const FLAT = Math.cos((10 * Math.PI) / 180); // an open box stops 10 degrees short of flat
+
+  let live = false;
+  let wide = true; // the whole shelf fits; otherwise the view follows the open box
+  let w = 0, h = 0, top = 0, width = 0, step = 1;
+  let pos = 0, active = 0, hovered = -1;
+  let chosen = -1; // the box the visitor picked, when the shelf is not pinned
+  let raf = 0, before = 0;
+  const eye = { x: 0, y: 0, toX: 0, toY: 0 }; // pointer, -1 to 1 from the middle of the stage
+
+  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+  function target() {
+    const r = section.getBoundingClientRect();
+    if (pinned) return clamp(-r.top / step, 0, last);
+    if (chosen >= 0) return chosen;
+    // Until something is picked, boxes come out as the shelf passes up the screen.
+    const passed = 1 - (r.top + r.height / 2) / innerHeight;
+    return Math.round(clamp((passed - 0.2) / 0.6, 0, 1) * last);
+  }
+
+  function measure() {
+    width = stage.clientWidth;
+    const height = pinned ? stage.clientHeight : innerHeight;
+    const phone = width <= 640;
+    const base = clamp(width * 0.036, phone ? 38 : 42, 54);
+    let spines = 0;
+    for (const it of items) {
+      it.thick = Math.round(base * it.bulk);
+      it.li.style.setProperty("--t", `${it.thick}px`);
+      spines += it.thick + GAP;
+    }
+    const ratio = phone ? 1.15 : 1800 / 960;
+    const room = Math.min(1320, width - 48) - spines;
+    wide = width > 960 && room >= 480;
+    // Leave room under the shelf for the text.
+    const tall = Math.max(150, height - (phone ? 290 : wide ? 290 : 300));
+    w = Math.round(Math.min(wide ? room : Math.min(width * 0.72, 560), tall * ratio));
+    list.style.setProperty("--w", `${w}px`);
+    h = Math.round(w / ratio);
+    list.style.setProperty("--h", `${h}px`);
+    top = list.offsetTop;
+    section.classList.toggle("low", h < 210);
+    // The last box rests for a moment before the page moves on.
+    step = Math.max(1, (section.offsetHeight - height) / (last + 0.4));
+  }
+
+  function draw() {
+    // Each box rests while the scroll is near it and turns in between.
+    const from = Math.floor(pos);
+    const turn = clamp((pos - from - 0.2) / 0.6, 0, 1);
+    const eased = turn * turn * (3 - 2 * turn);
+
+    let x = 0, middle = 0;
+    const places = items.map((it, i) => {
+      const out = i === from ? 1 - eased : i === from + 1 ? eased : 0;
+      const open = Math.max(out, it.peek * 0.025);
+      // Turned by how much cover shows, so the row keeps its width while two boxes swap.
+      const angle = Math.acos(open * FLAT);
+      const spine = it.thick * Math.sin(angle);
+      const cover = w * Math.cos(angle);
+      const hinge = x + spine;
+      middle += out * (x + (spine + cover) / 2);
+      x = hinge + cover + GAP;
+      return { out, open, angle, hinge };
+    });
+    const shift = width / 2 - (wide ? (x - GAP) / 2 : middle);
+
+    items.forEach((it, i) => {
+      const { out, open, angle, hinge } = places[i];
+      const left = hinge + shift;
+      const lean = out * eye.x * 5;
+      it.box.style.transform = `translate3d(${left.toFixed(2)}px,0,${(out * 40 + it.peek * (1 - out) * 110).toFixed(2)}px) rotateY(${((angle * 180) / Math.PI + lean).toFixed(3)}deg)`;
+      it.shade.style.opacity = ((1 - open) ** 2 * 0.95).toFixed(3);
+      // Seen edge-on, the lettering would only be specks.
+      it.spine.style.setProperty("--print", clamp(2.4 - open * 2.6, 0, 1).toFixed(3));
+      const shown = clamp(out * 2.5 - 1.5, 0, 1);
+      it.text.style.opacity = shown.toFixed(3);
+      it.text.style.pointerEvents = shown > 0.5 ? "auto" : "none";
+      it.text.style.transform = wide ? `translateX(${left.toFixed(2)}px)` : "";
+    });
+    // Always level with the boxes, never above them: they have no lids.
+    stage.style.perspectiveOrigin = `${(50 + eye.x * 16).toFixed(2)}% ${(top + h * (0.32 + eye.y * 0.26)).toFixed(1)}px`;
+
+    const now = Math.round(pos);
+    if (now !== active) {
+      items[active].li.classList.remove("on");
+      items[now].li.classList.add("on");
+      active = now;
+    }
+  }
+
+  function frame(now: number) {
+    const dt = Math.min((now - before) / 1000, 0.05);
+    before = now;
+    let moving = false;
+    const ease = (value: number, to: number, speed: number) => {
+      if (Math.abs(to - value) < 0.0005) return to;
+      moving = true;
+      return value + (to - value) * (1 - Math.exp(-dt * speed));
+    };
+    pos = ease(pos, target(), 9);
+    eye.x = ease(eye.x, eye.toX, 6);
+    eye.y = ease(eye.y, eye.toY, 6);
+    items.forEach((it, i) => (it.peek = ease(it.peek, i === hovered ? 1 : 0, 12)));
+    draw();
+    raf = moving ? requestAnimationFrame(frame) : 0;
+  }
+  function wake() {
+    if (!live || raf) return;
+    before = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+
+  // Bring a box out. On the pinned shelf that means scrolling to it, so the page and the shelf always agree.
+  function go(i: number) {
+    if (!pinned) {
+      chosen = clamp(i, 0, last);
+      return wake();
+    }
+    scrollTo({ top: section.getBoundingClientRect().top + scrollY + clamp(i, 0, last) * step, behavior: "smooth" });
+  }
+
+  function setup() {
+    live = !still.matches;
+    section.classList.toggle("live", live);
+    cancelAnimationFrame(raf);
+    raf = 0;
+    if (!live) {
+      for (const { box, text } of items) {
+        box.style.transform = "";
+        text.removeAttribute("style");
+      }
+      return;
+    }
+    measure();
+    pos = target();
+    draw();
+  }
+
+  items.forEach(({ li, box }, i) => {
+    box.addEventListener("pointerenter", (e) => {
+      if (e.pointerType !== "mouse") return;
+      hovered = i;
+      wake();
+    });
+    box.addEventListener("pointerleave", () => {
+      if (hovered === i) hovered = -1;
+      wake();
+    });
+    // The first click takes a box out, the next one opens it. Keyboard and new-tab clicks open it at once.
+    box.addEventListener("click", (e) => {
+      if (!live || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.detail !== 0 && i !== (pinned ? active : target())) {
+        e.preventDefault();
+        return go(i);
+      }
+      if (pinned) return;
+      // Other pictures on the page may carry this project's name, and a name must be unique.
+      document.querySelectorAll<HTMLElement>("img.thumb").forEach((img) => (img.style.viewTransitionName = "none"));
+      const cover = box.querySelector("img")!;
+      cover.style.viewTransitionName = cover.dataset.name!;
+    });
+    li.addEventListener("focusin", (e) => {
+      if (live && i !== active && (e.target as HTMLElement).matches(":focus-visible")) go(i);
+    });
+  });
+
+  let lastX = 0;
+  stage.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    // Pick only when the pointer really moved and the shelf is at rest, or boxes sliding past would pick themselves.
+    if (!pinned && live && e.clientX !== lastX && Math.abs(target() - pos) < 0.1) {
+      const at = items.findIndex((it) => it.box.contains(e.target as Node));
+      if (at >= 0) go(at);
+    }
+    lastX = e.clientX;
+    const r = stage.getBoundingClientRect();
+    eye.toX = ((e.clientX - r.left) / r.width) * 2 - 1;
+    eye.toY = ((e.clientY - r.top) / r.height) * 2 - 1;
+    wake();
+  }, { passive: true });
+  // Arrow keys walk along the shelf once a box has the focus.
+  list.addEventListener("keydown", (e) => {
+    const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const from = items.findIndex(({ li }) => li.contains(e.target as Node));
+    const next = items[from + by];
+    if (!live || !by || from < 0 || !next) return;
+    e.preventDefault();
+    next.box.focus({ preventScroll: true });
+  });
+  stage.addEventListener("pointerleave", () => {
+    eye.toX = eye.toY = 0;
+    wake();
+  });
+
+  // A sideways swipe takes out the next or the previous box.
+  let swipe: { x: number; y: number } | undefined;
+  stage.addEventListener("pointerdown", (e) => (swipe = e.pointerType === "mouse" ? undefined : { x: e.clientX, y: e.clientY }));
+  stage.addEventListener("pointercancel", () => (swipe = undefined));
+  stage.addEventListener("pointerup", (e) => {
+    if (!live || !swipe) return;
+    const dx = e.clientX - swipe.x;
+    if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(e.clientY - swipe.y) * 1.5) go(active - Math.sign(dx));
+    swipe = undefined;
+  });
+
+  addEventListener("scroll", wake, { passive: true });
+  if (!pinned) new IntersectionObserver(([e]) => !e.isIntersecting && (chosen = -1)).observe(section);
+  new ResizeObserver(() => {
+    if (!live) return;
+    measure();
+    draw();
+    wake();
+  }).observe(stage);
+  still.addEventListener("change", setup);
+  setup();
+</script>
+
+<style>
+  /* ---------- Plain grid: no JavaScript, or reduced motion ---------- */
+  ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s8) var(--s7);
+    width: min(var(--width) - 48px, 100% - 48px);
+    margin-inline: auto;
+    padding-bottom: var(--s9);
+  }
+  .box {
+    display: block;
+  }
+  .box img {
+    width: 100%;
+    border-radius: 8px;
+    background: #0a1430;
+  }
+  .under,
+  .back,
+  .spine,
+  .shade,
+  .plank {
+    display: none;
+  }
+  .text {
+    margin-top: var(--s4);
+  }
+  .name {
+    font-size: clamp(1.75rem, 3vw, 2.5rem);
+    line-height: 1.05;
+  }
+  .tagline {
+    margin-top: var(--s2);
+    line-height: 1.5;
+  }
+  .facts {
+    margin-top: var(--s2);
+    color: var(--muted);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+  .open {
+    display: inline-block;
+    margin-top: var(--s3);
+    padding-bottom: 2px;
+    border-bottom: 2px solid var(--accent);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .open:hover {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  /* ---------- The shelf ---------- */
+  .live.pinned {
+    height: calc(100svh + (var(--n) - 0.6) * 50svh);
+  }
+  /* The home page already lists the projects in the editor, so there the plain grid is left out. */
+  .browse:not(.live) {
+    display: none;
+  }
+  .live.pinned .stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    /* Room for the header, which returns on the way up. */
+    padding-top: 40px;
+  }
+  .live.browse .stage {
+    position: relative;
+    padding-block: var(--s7) var(--s5);
+  }
+  .live .stage {
+    display: flex;
+    align-items: center;
+    overflow: clip;
+    perspective: 2000px;
+    perspective-origin: 50% 26%;
+    touch-action: pan-y;
+  }
+  .live ul {
+    --w: 760px;
+    --h: 405px;
+    position: relative;
+    display: block;
+    width: 100%;
+    /* The boxes, the edge of the shelf and the text. */
+    height: calc(var(--h) + 190px);
+    padding: 0;
+  }
+  .live :is(ul, li, .box) {
+    transform-style: preserve-3d;
+  }
+  /* The list is a plane in the scene too: without this it would catch clicks meant for the boxes. */
+  .live :is(ul, li) {
+    pointer-events: none;
+  }
+  .live .box {
+    pointer-events: auto;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--w);
+    height: var(--h);
+    transform-origin: 0 50%;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .live .box > * {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    height: 100%;
+  }
+  .live .box > img {
+    width: 100%;
+    max-width: none;
+    object-fit: cover;
+    border-radius: 0 3px 3px 0;
+  }
+  /* Only the open cover travels to its page. */
+  .pinned.live li:not(.on) img {
+    view-transition-name: none !important;
+  }
+  .live .box > .shade {
+    width: 100%;
+    background: #050a1c;
+    pointer-events: none;
+    transform: translateZ(0.3px);
+  }
+  .live .box > .back {
+    width: 100%;
+    background: color-mix(in srgb, var(--glow) 30%, #0a1430);
+    transform: translateZ(calc(var(--t) * -1));
+  }
+  .live .box > .spine {
+    left: calc(var(--t) * -1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    width: var(--t);
+    padding-block: 6% 14px;
+    background: linear-gradient(90deg, rgb(255 255 255 / 0.13), transparent 14% 82%, rgb(0 0 0 / 0.22)),
+      linear-gradient(color-mix(in srgb, var(--glow) 82%, #0a1430), color-mix(in srgb, var(--glow) 34%, #0a1430));
+    color: #f4f7ff;
+    transform: rotateY(-90deg);
+    transform-origin: 100% 50%;
+  }
+  .spine > * {
+    opacity: var(--print, 1);
+  }
+  .spine b {
+    font: 600 clamp(0.75rem, calc(var(--h) * 0.06), 1.5rem) / 1 var(--display);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+  }
+  .spine i {
+    font: 500 0.75rem/1 var(--sans);
+  }
+  /* A phone on its side: only the title fits. */
+  .low .spine i {
+    display: none;
+  }
+  /* The shadow a box leaves on the shelf. */
+  .live .box > .under {
+    pointer-events: none;
+    top: 100%;
+    width: 100%;
+    height: var(--t);
+    background: rgb(5 12 34 / 0.45);
+    box-shadow: 0 0 34px 10px rgb(5 12 34 / 0.38);
+    transform: translateY(-0.6px) rotateX(-90deg);
+    transform-origin: 50% 0;
+  }
+
+  .live .plank {
+    position: absolute;
+    inset: var(--h) -30vw auto;
+    display: block;
+  }
+  .plank span {
+    position: absolute;
+    inset: 0 0 auto;
+    transform-origin: 50% 0;
+  }
+  .plank span:first-child {
+    height: calc(var(--w) + 160px);
+    background: linear-gradient(var(--board), var(--board) 25%, transparent);
+    transform: translateZ(90px) rotateX(-90deg);
+  }
+  .plank span:last-child {
+    height: 14px;
+    background: var(--edge);
+    box-shadow: 0 16px 26px -8px rgb(5 12 34 / 0.3);
+    transform: translateZ(90px);
+  }
+  .shelf {
+    --board: #d3deec;
+    --edge: #ffffff;
+  }
+  :global([data-theme="dark"]) .shelf {
+    --board: #22335d;
+    --edge: #34487a;
+  }
+
+  .live .text {
+    position: absolute;
+    top: calc(var(--h) + 52px);
+    left: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: var(--s6);
+    width: max(var(--w), 560px);
+    margin: 0;
+    opacity: 0;
+  }
+  .live .on .text {
+    z-index: 1;
+  }
+  .live .facts {
+    margin-top: var(--s1);
+  }
+
+  @media (max-width: 960px) {
+    .live .text {
+      left: 50%;
+      width: min(100% - 48px, 600px);
+      margin-left: calc(min(100% - 48px, 600px) / -2);
+    }
+  }
+  @media (max-width: 640px) {
+    ul {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--s7);
+      width: calc(100% - 40px);
+    }
+    .live ul {
+      height: calc(var(--h) + 235px);
+    }
+    .live .text {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      left: 20px;
+      width: calc(100% - 40px);
+      margin-left: 0;
+    }
+    .live .facts {
+      margin-top: var(--s2);
+    }
+  }
+</style>

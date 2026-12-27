@@ -1,6 +1,7 @@
 ---
 import Ide from "../components/Ide.astro";
 import Journey from "../components/Journey.astro";
+import Shelf from "../components/Shelf.astro";
 import Base from "../layouts/Base.astro";
 import { experience } from "../data/site";
 ---
@@ -9,6 +10,12 @@ import { experience } from "../data/site";
   <Journey>
     <Ide />
   </Journey>
+
+  <div class="wrap picks">
+    <h2>Take one off the shelf</h2>
+    <p class="lead">Pick a box to pull it out, then open its cover to read how it was built.</p>
+  </div>
+  <Shelf pinned={false} />
 
   <section class="wrap experience" id="experience">
     <h2>Experience</h2>
@@ -37,6 +44,16 @@ import { experience } from "../data/site";
 <style>
   .experience {
     padding-block: clamp(72px, 13vw, 160px);
+  }
+  .picks {
+    padding-top: clamp(72px, 13vw, 160px);
+  }
+  .picks .lead {
+    margin-top: var(--s4);
+  }
+  /* The shelf hides without motion, and so does its heading. */
+  .picks:has(+ :global(.browse:not(.live))) {
+    display: none;
   }
   h2 {
     font-size: clamp(2.75rem, 6.6vw, 6rem);

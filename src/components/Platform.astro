@@ -44,12 +44,12 @@ const layers = [
               return (
                 <Tag
                   class:list={["key", { text: !mark }]}
-                  style={mark && `--c:${mark.colour}`}
+                  style={mark?.style}
                   title={mark && tool}
                   {...(layer.id === "service" ? { type: "button", "data-module": tool } : {})}
                 >
                   {mark ? (
-                    <svg viewBox="0 0 24 24" role="img" aria-label={tool}>
+                    <svg class="brand-mark" viewBox="0 0 24 24" role="img" aria-label={tool}>
                       <path d={mark.path} />
                     </svg>
                   ) : (
@@ -177,9 +177,9 @@ const layers = [
   .tenants button {
     min-height: 36px;
     padding: 0 14px;
-    border: 1px solid rgb(140 170 240 / 0.35);
+    border: 1px solid var(--wire);
     border-radius: 4px;
-    background: rgb(20 32 66 / 0.8);
+    background: var(--glass);
     color: var(--ink);
     font: 500 0.875rem/1 var(--mono);
     cursor: pointer;
@@ -217,19 +217,19 @@ const layers = [
     justify-content: center;
     gap: calc(12 * var(--u));
     padding: calc(14 * var(--u));
-    border: 1px solid rgb(150 180 250 / 0.4);
+    border: 1px solid var(--wire);
     border-radius: calc(22 * var(--u));
-    background: linear-gradient(150deg, rgb(42 66 130 / 0.86), rgb(15 26 60 / 0.9));
+    background: var(--plate);
     box-shadow:
-      calc(-3 * var(--u)) calc(5 * var(--u)) 0 #0c1636,
-      calc(-6 * var(--u)) calc(10 * var(--u)) 0 #0a1230,
-      calc(-20 * var(--u)) calc(34 * var(--u)) calc(50 * var(--u)) rgb(0 0 0 / 0.5);
+      calc(-3 * var(--u)) calc(5 * var(--u)) 0 var(--under-1),
+      calc(-6 * var(--u)) calc(10 * var(--u)) 0 var(--under-2),
+      calc(-20 * var(--u)) calc(34 * var(--u)) calc(50 * var(--u)) var(--lift);
     transform: translateZ(calc(var(--z, 0) * var(--u)));
     transition: transform 650ms cubic-bezier(0.3, 0, 0.15, 1), border-color 300ms;
   }
   .plate.on {
     border-color: var(--accent);
-    background: linear-gradient(150deg, rgb(58 86 160 / 0.96), rgb(22 36 80 / 0.96));
+    background: var(--plate-on);
   }
   .key {
     display: grid;
@@ -239,16 +239,16 @@ const layers = [
     padding: 0;
     border: 0;
     border-radius: calc(14 * var(--u));
-    background: linear-gradient(145deg, #30488c, #152250 75%);
+    background: var(--key);
     box-shadow:
-      inset 1px 1px 0 rgb(180 205 255 / 0.5),
-      calc(-2 * var(--u)) calc(4 * var(--u)) 0 #0a1230,
-      calc(-6 * var(--u)) calc(12 * var(--u)) calc(16 * var(--u)) rgb(0 0 0 / 0.45);
+      inset 1px 1px 0 var(--shine),
+      calc(-2 * var(--u)) calc(4 * var(--u)) 0 var(--under-2),
+      calc(-6 * var(--u)) calc(12 * var(--u)) calc(16 * var(--u)) var(--lift);
     color: var(--ink);
   }
   .key svg {
     width: 56%;
-    fill: color-mix(in srgb, var(--c) 82%, #fff);
+    fill: color-mix(in srgb, var(--mark) 82%, var(--toward));
   }
   .key.text {
     width: calc(112 * var(--u));
@@ -261,7 +261,7 @@ const layers = [
     cursor: pointer;
   }
   button.key:hover {
-    background: linear-gradient(145deg, #4866b8, #203270 75%);
+    background: var(--key-hover);
   }
   button.key[aria-pressed="true"] {
     background: var(--accent);
@@ -286,7 +286,7 @@ const layers = [
     left: 0;
     width: 100%;
     padding-left: 16px;
-    border-left: 2px solid rgb(150 180 250 / 0.4);
+    border-left: 2px solid var(--wire);
     /* The plates rise by sin(56deg) of their height on screen. */
     transform: translateY(calc(var(--z, 0) * var(--u) * -0.83));
     transition: transform 650ms cubic-bezier(0.3, 0, 0.15, 1), border-color 300ms;

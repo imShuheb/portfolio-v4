@@ -56,16 +56,19 @@ src/
     DataFlow.astro                 live diagram: cache, database, queue, worker
     Platform.astro                 SkillDeck as five 3D layers
     Footer.astro                   contact, links and the name that collects snow
+    Shelf.astro                    the projects as boxes on a 3D shelf
     Ide.astro                      working editor: projects, stack, terminal
-    Flow.astro                     animated data flow diagram
+    Flow.astro                     data flow of a project; each step explains itself
+    Lightbox.astro                 project screens, large
     PhotoHead.astro                picture header on the SkillDeck and About pages
-    Thumb.astro, Toolbox.astro
+    Toolbox.astro                  tools and the projects that use them
+    Thumb.astro
   pages/                           home, SkillDeck, projects, about, 404, sitemap, share pictures
   styles/global.css                design tokens and shared styles
 public/
   shots/                           project covers and screens
-  photos/                          large pictures, 2560px and 1280px wide
-  og.jpg                           preview image for shared links
+  photos/                          large pictures for both themes, 2560px and 1280px wide
+  og.jpg, share/                   preview images for shared links
   robots.txt, favicon.svg, favicon.ico, favicon-96.png, apple-touch-icon.png
   Mohammed_Shuheb.pdf              résumé
 scripts/
@@ -81,7 +84,7 @@ Colours, type, spacing and components are documented in [DESIGN.md](DESIGN.md) a
 
 ## Picture credits
 
-The desk photo is from [Unsplash](https://unsplash.com/photos/OVbeSXRk_9E) and
+The desk photo in the dark theme is from [Unsplash](https://unsplash.com/photos/OVbeSXRk_9E) and
 [free to use](https://unsplash.com/license) (screen replaced).
 The B-Hero map is © OpenStreetMap contributors, © OpenMapTiles, OpenFreeMap. The photos inside the Private Storage screens are from Unsplash, through picsum.photos.
 

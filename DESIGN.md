@@ -30,9 +30,11 @@ system and can be toggled.
 One accent only. Ink, muted and accent pass 4.5:1 on `--bg`, `--surface` and
 `--tint` in both themes.
 
-The flight and the photo headers are always night, in both themes. They set their own
-light text and amber accent (`.journey` in `Journey.astro`, `.photo-head` in
-`PhotoHead.astro`). `--flake` colours the snow on inner pages.
+The flight, picture headers and footer follow the theme too: night in the dark theme, a
+winter morning in the light one. Each large picture exists twice, `name.webp` and
+`name-light.webp`. Behind text lies a shade by night and a haze by day (`--dusk`). In
+light pictures the editor stays clear of the text, because haze over it looks grey.
+`--flake` colours the snow on light pages.
 
 The editor is dark in both themes, so the camera can fly into it: `--ide-bg`,
 `--ide-deep`, `--ide-line`, `--ide-text`, `--ide-soft`, `--ide-dim`. The painted
@@ -98,8 +100,9 @@ scroll timeline, the captions and the pins.
 - It lowers its own resolution on slow machines, draws less on phones while the camera
   rests, and stops when it is off screen or covered. Without a graphics chip the
   captions become normal sections.
-- To swap a picture, replace both sizes in `public/photos/` and check its framing in
-  `SHOTS`, its pins, and for the desk the corners in `MONITOR`.
+- To swap a picture, replace both sizes of both themes in `public/photos/` and check its
+  framing in `SHOTS`, its pins, and for the desk the corners in `MONITOR`. The light desk
+  has its own framing and corners: `DAY_DESK` and `DAY_MONITOR`.
 
 ## The editor
 
@@ -109,6 +112,36 @@ the Stack view shows where each tool was used (worked out from the project data 
 text, not dressed up as code. Its heading, "Projects and stack", is there for screen
 readers only (`.unseen`).
 
+## The shelf
+
+`src/components/Shelf.astro`, on the projects page and the home page. Every project is a box: its cover on the
+front, its name and year on the spine, in the colour its cover glows in
+(`scripts/pictures/covers.mjs`). More tools make a thicker box.
+
+- Scrolling takes the boxes out one by one. The pointer moves the viewer's eye, and a box
+  under it slides forward. A click on a spine brings that box out; a click on the open box
+  opens the project. On a touch screen, a sideways swipe does the same as scrolling.
+- Above 960px the whole shelf is visible. Below, the view follows the open box.
+- On the home page (`pinned={false}`) it scrolls by with the page, and pointing at a box is
+  enough to take it out.
+- With reduced motion or without JavaScript it is a plain grid of covers on the projects
+  page, and left out on the home page, where the editor lists the same projects.
+
+## One thing to try per page
+
+Each page answers one question when the visitor touches it. An interaction has to tell
+them something; none is there only to move.
+
+| Page | What they do | What they learn |
+|---|---|---|
+| Home | Fly through the stack, take a box off the shelf | What I work on |
+| SkillDeck | Send a request through the layers | Which parts handle it |
+| Project | Pick a step of the data flow, enlarge a screen | How it's built, what it looks like |
+| About | Pick a tool or a project in the toolbox | Where each tool was used |
+
+Pointing previews, a click keeps the choice, and a second click clears it. Photo headers and
+project covers also lean gently with the pointer.
+
 ## Components
 
 - **Buttons**: primary (accent fill), secondary (hairline border), quiet (text only).
@@ -117,17 +150,19 @@ readers only (`.unseen`).
 - **Project row**: title, one-line summary, stack, thumbnail. The whole row is the
   link; hover tints the row.
 - **Chips**: 12px on `--tint`, used for stack and module names only.
-- **Flow**: a project's steps in order, with a packet travelling between them.
+- **Flow**: a project's steps in order, with a packet travelling between them. Picking a step
+  stops the packet and shows what that part does.
 - **Header**: name on the left, four links, snow and theme buttons on the right. On
-  the home page it floats over the photos and turns solid once they are behind it.
-- **Footer**: always night, on every page: contact, three groups of links, and the name
+  the home page it floats over the photos and turns solid once they are behind it. On
+  other pages it slides away while reading down and returns on the way up.
+- **Footer**: a deeper blue than the page, so its white snow shows, on every page: contact, three groups of links, and the name
   across the full width. Snow settles on the letters and the pointer brushes it off. It
   replaces separate contact sections, so pages don't end with one of their own.
 
 ## Imagery and icons
 
 Every large picture shows technology: a real screenshot of an editor with real code, tool
-logos, or a dark photo of hardware. Never show private code, passwords or personal
+logos, or a desk with hardware. Never show private code, passwords or personal
 details in a screenshot. No scenery, illustrations or low-poly 3D. Projects show real
 product screens with made-up data, set in one frame style: night blue, a glow in the
 project's colour, plain window or phone frames. A project whose screens can't be shown
@@ -138,11 +173,13 @@ colour on hover where that is readable. Photo sources are listed in the README.
 ## Motion
 
 - **The flight** is scroll-driven (GSAP ScrollTrigger): hold at a stop, travel, hold.
+  A visitor who stops between two pictures is carried on to the next, never back.
 - **Page changes** cross-fade with view transitions. A project's image travels from
   the list to its page when both share a `view-transition-name`.
 - **Snow** is only snow: round flakes with feathered edges, no icons or symbols in it. Far
   flakes are small and clear, near ones are large, blurred and faint, and one slow wind
   moves them all. Inner pages have a lighter version behind the content.
+- **Changing the theme** spreads the new colours out from the button.
 - Hover and focus changes take 150–200ms. No fade-up on every section.
 
 The snowflake button stops falling snow and the flow diagrams, and the choice is

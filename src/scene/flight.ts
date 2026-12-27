@@ -24,8 +24,11 @@ const SHOTS: Shot[] = [
   { photo: "platform", aspect: 16 / 9, wide: [0.52, 0.5, 1.06], tall: [0.66, 0.5, 1.05], into: [0.68, 0.5] },
   { photo: "desk", aspect: 2560 / 1753, wide: [0.56, 0.52, 1.1], tall: [0.76, 0.52, 1.02], into: [0.79, 0.54] },
 ];
-// Corners of the monitor's picture in desk.webp.
+// By day the desk is another picture (scripts/pictures/desk.html), with its own framing.
+const DAY_DESK: Shot = { photo: "desk", aspect: 2560 / 1752, wide: [0.54, 0.48, 1.08], tall: [0.735, 0.46, 1.02], into: [0.73, 0.39] };
+// Corners of the monitor's picture in desk.webp and in desk-light.webp.
 const MONITOR: Quad = [[0.6909, 0.403], [0.9047, 0.476], [0.8828, 0.6842], [0.6738, 0.5933]];
+const DAY_MONITOR: Quad = [[0.5795, 0.2614], [0.8945, 0.2637], [0.8737, 0.5446], [0.5757, 0.517]];
 
 /** Lets the browser answer the visitor between two pieces of work. */
 const pause = () => new Promise<void>((done) => setTimeout(done));
@@ -68,7 +71,7 @@ in vec2 v; out vec4 o;
 uniform sampler2D ta, tb, ts;
 uniform mat3 ma, mb, screen;
 uniform int ka, kb;
-uniform float fade, blur, time;
+uniform float fade, blur, time, day;
 uniform vec2 mouse;
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 map(mat3 m, vec2 p){ vec3 q = m * vec3(p, 1.); return q.xy / q.z; }
@@ -82,7 +85,7 @@ vec3 shot(int k, sampler2D t, mat3 m, vec2 p){
     vec2 s = map(screen, uv);
     vec2 e = smoothstep(vec2(-.004), vec2(.004), s) * smoothstep(vec2(1.004), vec2(.996), s);
     vec3 ide = texture(ts, clamp(s, 0., 1.)).rgb;
-    c += vec3(.05, .09, .2) * exp(-length(max(abs(s - .5) - .5, 0.)) * 3.2) * .55;
+    c += vec3(.05, .09, .2) * exp(-length(max(abs(s - .5) - .5, 0.)) * 3.2) * .55 * (1. - day);
     c = mix(c, ide, e.x * e.y);
   }
   return c;
@@ -132,7 +135,7 @@ void main(){
 const SNOW_FS = `#version 300 es
 precision highp float;
 in float a; in float soft; in vec2 lean; out vec4 o;
-uniform float amount;
+uniform float amount, day;
 void main(){
   vec2 q = (gl_PointCoord - .5) * 2., along = normalize(lean);
   // Slightly longer in the direction it falls.
@@ -140,7 +143,9 @@ void main(){
   float r = dot(q, q);
   // Bright middle and a feathered edge: no hard dots.
   float m = exp(-r * mix(3.6, 2.2, soft)) * smoothstep(1., .55, r);
-  o = vec4(mix(vec3(.86, .92, 1.), vec3(1.), m), 1.) * m * a * amount;
+  // White snow would not show on the light pictures.
+  vec3 colour = mix(mix(vec3(.86, .92, 1.), vec3(1.), m), vec3(.50, .61, .77), day);
+  o = vec4(colour, 1.) * m * a * amount * (1. - .2 * day);
 }`;
 
 export interface Flight {
@@ -151,11 +156,13 @@ export interface Flight {
   halt(): void;
   resize(): void;
   setSnow(on: boolean): void;
+  /** Changes to the light or dark pictures. Resolves once they are on screen. */
+  setDay(on: boolean): Promise<void>;
   point(x: number, y: number): void;
   gust(): void;
 }
 
-export async function createFlight(canvas: HTMLCanvasElement, small: boolean, stop: number, onFrame: (flight: Flight) => void): Promise<Flight> {
+export async function createFlight(canvas: HTMLCanvasElement, small: boolean, stop: number, day: boolean, onFrame: (flight: Flight) => void): Promise<Flight> {
   // Refused where the processor would have to draw it all: the page then shows its ordinary sections.
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true })!;
   if (!gl) throw new Error("No graphics hardware for the flight");
@@ -202,23 +209,30 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return t;
   }
-  const textures: (WebGLTexture | undefined)[] = [];
-  const asked: boolean[] = [];
-  async function load(i: number) {
-    asked[i] = true;
+  // Two sets of pictures, by night and by day. Only the ones in use are fetched.
+  interface Album {
+    end: string;
+    shots: Shot[];
+    textures: (WebGLTexture | undefined)[];
+    asked: (Promise<void> | undefined)[];
+  }
+  const night: Album = { end: "", shots: SHOTS, textures: [], asked: [] };
+  const light: Album = { end: "-light", shots: [...SHOTS.slice(0, 4), DAY_DESK], textures: [], asked: [] };
+  let album = day ? light : night, wanted = album;
+  const load = (set: Album, i: number) => (set.asked[i] ??= fetchInto(set, i));
+  async function fetchInto(set: Album, i: number) {
     // Decoded away from the main thread, so scrolling stays smooth.
-    const file = await fetch(`/photos/${SHOTS[i].photo}.webp`);
-    if (!file.ok) throw new Error(`Picture ${SHOTS[i].photo} did not load`);
+    const file = await fetch(`/photos/${set.shots[i].photo}${set.end}.webp`);
+    if (!file.ok) throw new Error(`Picture ${set.shots[i].photo} did not load`);
     const image = await createImageBitmap(await file.blob());
     await pause();
-    textures[i] = texture(image);
+    set.textures[i] = texture(image);
     image.close();
   }
   /** Fetches the picture on screen and its neighbours; the others wait until the visitor gets closer. */
+  const near = (stop: number) => [Math.round(stop), Math.ceil(stop + 0.01), Math.floor(stop - 0.01)].filter((i) => i >= 0 && i < SHOTS.length);
   function fetchNear(stop: number) {
-    for (const i of [Math.round(stop), Math.ceil(stop + 0.01), Math.floor(stop - 0.01)]) {
-      if (i >= 0 && i < SHOTS.length && !asked[i]) load(i).catch(() => {});
-    }
+    for (const i of near(stop)) load(album, i).catch(() => {});
   }
 
   /* the editor on the desk monitor */
@@ -228,8 +242,12 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
   const pen = screenCanvas.getContext("2d")!;
   drawEditor(pen, 1);
   const screenTexture = texture(screenCanvas);
-  const fromMonitor = squareToQuad(MONITOR);
-  const toMonitor = new Float32Array(transpose(invert(fromMonitor)));
+  const monitor = (corners: Quad) => {
+    const from = squareToQuad(corners);
+    return { from, to: new Float32Array(transpose(invert(from))) };
+  };
+  const monitors = { night: monitor(MONITOR), day: monitor(DAY_MONITOR) };
+  const onDesk = () => (album === light ? monitors.day : monitors.night);
 
   /* snow */
   const flakes = small ? 120 : 260;
@@ -251,7 +269,7 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
   }
   /** What the camera sees of shot i, as a quad in photo coordinates. `d` runs -1 (arriving) to 1 (gone). */
   function view(i: number, d: number, time: number): Quad {
-    const shot = SHOTS[i], va = w / h;
+    const shot = album.shots[i], va = w / h;
     const [cx, cy, rest] = va < 1 ? shot.tall : shot.wide;
     const tallest = Math.min(1, shot.aspect / va);
     const breath = 1 + Math.sin(time * 0.16 + i) * 0.006;
@@ -267,7 +285,7 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
 
     // Into the monitor: the view's corners travel to the corners of the picture on it.
     const sa = SCREEN_W / SCREEN_H;
-    const end = rect(0.5, 0.5, Math.min(1, va / sa) * 0.985, Math.min(1, sa / va) * 0.985).map((p) => apply(fromMonitor, p));
+    const end = rect(0.5, 0.5, Math.min(1, va / sa) * 0.985, Math.min(1, sa / va) * 0.985).map((p) => apply(onDesk().from, p));
     const size = Math.hypot(end[3][0] - end[0][0], end[3][1] - end[0][1]);
     const k = (vh - vh * Math.pow(size / vh, d)) / (vh - size);
     return quad.map((p, n) => [mix(p[0], end[n][0], k), mix(p[1], end[n][1], k)]) as Quad;
@@ -301,6 +319,19 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
     setSnow(on) {
       snowOn = on;
     },
+    async setDay(on) {
+      const set = (wanted = on ? light : night);
+      if (set === album) return;
+      try {
+        // The first picture is the one to fall back on while others load.
+        await Promise.all([0, ...near(api.stop)].map((i) => load(set, i)));
+      } catch {
+        return; // keep the pictures there are
+      }
+      if (wanted !== set) return;
+      album = set;
+      draw(0);
+    },
     point(x, y) {
       pointer[0] = (x / w) * 2 - 1;
       pointer[1] = (y / h) * 2 - 1;
@@ -319,7 +350,7 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
     }
     gust = mix(gust, 0, toward(2.5));
 
-    const s = clamp(api.stop, 0, 5);
+    const s = clamp(api.stop, 0, 5), { textures } = album;
     fetchNear(s);
     let a = Math.min(4, Math.floor(s));
     while (a > 0 && !textures[a]) a--;
@@ -355,7 +386,8 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
     gl.uniform1i(u.kb, b);
     gl.uniformMatrix3fv(u.ma, false, transpose(views[a]));
     gl.uniformMatrix3fv(u.mb, false, transpose(views[b]));
-    gl.uniformMatrix3fv(u.screen, false, toMonitor);
+    gl.uniformMatrix3fv(u.screen, false, onDesk().to);
+    gl.uniform1f(u.day, album === light ? 1 : 0);
     gl.uniform1f(u.fade, fade);
     gl.uniform1f(u.blur, rush * 0.2);
     gl.uniform1f(u.time, clock);
@@ -378,6 +410,7 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
       gl.uniform1f(n.height, canvas.height);
       gl.uniform1f(n.push, 0.14 + gust * 0.5);
       gl.uniform2f(n.mouse, cursor[0], cursor[1]);
+      gl.uniform1f(n.day, album === light ? 1 : 0);
       gl.uniform1f(n.amount, amount * outside);
       gl.drawArrays(gl.POINTS, 0, flakes);
     }
@@ -405,7 +438,7 @@ export async function createFlight(canvas: HTMLCanvasElement, small: boolean, st
     }
   }
 
-  await load(0);
+  await load(album, 0);
   resize();
   draw(0.016);
   return api;

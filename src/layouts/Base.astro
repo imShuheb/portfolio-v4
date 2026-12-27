@@ -1,29 +1,30 @@
 ---
 import "../styles/global.css";
 import Footer from "../components/Footer.astro";
-import { pages, schema } from "../data/seo";
+import { pages, schema, withName } from "../data/seo";
 import { site } from "../data/site";
 
 interface Props {
   /** Only for pages that are not listed in src/data/seo.ts. */
   title?: string;
+  description?: string;
   /** The page opens on the full-screen scene: the header floats over it and the page draws its own snow. */
   immersive?: boolean;
-  /** Picture for shared links, 1200x630. */
-  image?: { src: string; alt: string };
   /** Keep the page out of search results. */
   hidden?: boolean;
 }
 
-const { title, immersive = false, image, hidden = false } = Astro.props;
+const { title = site.name, description: text = site.description, immersive = false, hidden = false } = Astro.props;
 const path = Astro.url.pathname.replace(/(.)\/$/, "$1");
 const page = pages[path];
 if (!page && !hidden) throw new Error(`Add ${path} to src/data/seo.ts`);
-const fullTitle = page?.title ?? `${title} | ${site.name}`;
-const description = page?.description ?? site.description;
+const shortTitle = page?.title ?? title;
+const fullTitle = page?.fullTitle ?? withName(title);
+const description = page?.description ?? text;
 const canonical = new URL(path, Astro.site);
-const shareImage = new URL(image?.src ?? "/og.jpg", Astro.site);
-const shareAlt = image?.alt ?? `${site.name}, ${site.role}`;
+const share = page?.image ?? pages["/"].image;
+const shareImage = new URL(share.src, Astro.site);
+const kind = path === "/about" ? "profile" : /^\/(projects|work)\//.test(path) ? "article" : "website";
 
 const nav = [
   { label: "Work", href: "/work/skilldeck", match: "/work" },
@@ -47,21 +48,24 @@ const nav = [
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta property="og:type" content={path.startsWith("/projects/") || path.startsWith("/work/") ? "article" : "website"} />
+    <meta property="og:type" content={kind} />
+    {kind === "profile" && <meta property="profile:first_name" content={site.name.split(" ")[0]} />}
+    {kind === "profile" && <meta property="profile:last_name" content={site.name.split(" ").slice(1).join(" ")} />}
     <meta property="og:site_name" content={site.name} />
     <meta property="og:locale" content="en_IN" />
-    <meta property="og:title" content={fullTitle} />
+    <meta property="og:title" content={shortTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {!hidden && <meta property="og:url" content={canonical} />}
     <meta property="og:image" content={shareImage} />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={shareAlt} />
+    <meta property="og:image:alt" content={share.alt} />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:title" content={shortTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={shareImage} />
-    <meta name="twitter:image:alt" content={shareAlt} />
+    <meta name="twitter:image:alt" content={share.alt} />
     <meta name="theme-color" content="#eef3f9" />
     {page && <script is:inline type="application/ld+json" set:html={JSON.stringify(schema(path))} />}
     <script is:inline>
@@ -78,6 +82,12 @@ const nav = [
         root.dataset.snow = snow === "off" ? "off" : "on";
         root.classList.add("js");
         if (dark) document.querySelector("meta[name=theme-color]").content = "#0d1730";
+        // Large pictures exist twice: "name" for the dark theme and "name-light". Called right after each one.
+        window.showPhoto = function (img) {
+          var file = "/photos/" + img.dataset.photo + (root.dataset.theme === "dark" ? "" : "-light");
+          img.srcset = file + "-1280.webp 1280w, " + file + ".webp 2560w";
+          img.src = file + ".webp";
+        };
       })();
     </script>
   </head>
@@ -153,7 +163,10 @@ const nav = [
           try {
             localStorage.setItem(key, value);
           } catch (e) {}
-          window.dispatchEvent(new Event(key + "change"));
+          // Listeners can add promises to `detail`: work to finish before the change is shown.
+          var work = [];
+          window.dispatchEvent(new CustomEvent(key + "change", { detail: work }));
+          return work;
         }
         snow.setAttribute("aria-pressed", String(root.dataset.snow !== "off"));
         snow.addEventListener("click", function () {
@@ -163,9 +176,44 @@ const nav = [
         });
         document.getElementById("theme-toggle").addEventListener("click", function () {
           var next = root.dataset.theme === "dark" ? "light" : "dark";
-          document.querySelector("meta[name=theme-color]").content = next === "dark" ? "#0d1730" : "#eef3f9";
-          save("theme", next);
+          function change() {
+            document.querySelector("meta[name=theme-color]").content = next === "dark" ? "#0d1730" : "#eef3f9";
+            var work = save("theme", next);
+            document.querySelectorAll("img[data-photo]").forEach(function (img) {
+              window.showPhoto(img);
+              var box = img.getBoundingClientRect();
+              if (box.height && box.bottom > 0 && box.top < innerHeight) work.push(img.decode().catch(function () {}));
+            });
+            // Wait for the new pictures, but not for long.
+            return Promise.race([Promise.all(work), new Promise(function (done) { setTimeout(done, 900); })]);
+          }
+          if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+          // The new theme spreads out from the button.
+          var r = this.getBoundingClientRect();
+          var x = r.left + r.width / 2, y = r.top + r.height / 2;
+          root.style.setProperty("--from", x + "px " + y + "px");
+          root.style.setProperty("--reach", Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + "px");
+          root.classList.add("theming");
+          document.startViewTransition(change).finished.finally(function () {
+            root.classList.remove("theming");
+          });
         });
+
+        // On inner pages the header leaves while reading down and comes back on the way up.
+        var header = document.getElementById("site-header");
+        if (!root.classList.contains("immersive")) {
+          var last = scrollY;
+          addEventListener("scroll", function () {
+            var y = Math.max(0, scrollY);
+            if (Math.abs(y - last) < 6) return;
+            header.classList.toggle("away", y > last && y > 120 && !header.classList.contains("open"));
+            header.classList.toggle("over", y > 8);
+            last = y;
+          }, { passive: true });
+          header.addEventListener("focusin", function () {
+            header.classList.remove("away");
+          });
+        }
 
         // Over the scene the header is see-through; past it, solid.
         var journey = root.classList.contains("immersive") && document.querySelector(".journey");
@@ -310,6 +358,18 @@ const nav = [
     min-height: var(--header);
     padding-block: var(--s3);
   }
+  :global(html:not(.immersive)) .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    transition: translate 260ms cubic-bezier(0.3, 0, 0.1, 1), background 200ms;
+  }
+  .site-header.over {
+    background: var(--bg);
+  }
+  .site-header.away {
+    translate: 0 -100%;
+  }
   :global(.immersive) .site-header {
     position: fixed;
     inset: 0 0 auto;
@@ -325,8 +385,8 @@ const nav = [
   :global(.immersive) .site-header.open {
     background: var(--bg);
   }
-  /* Over the opening photographs the header is always light on dark. */
-  :global(.immersive:not(.landed, .past-journey)) .site-header:not(.open) {
+  /* Over the opening pictures at night. */
+  :global([data-theme="dark"].immersive:not(.landed, .past-journey)) .site-header:not(.open) {
     --ink: #f4f7ff;
     --accent: #ffb066;
     --glass: rgb(20 32 66 / 0.62);

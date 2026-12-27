@@ -24,7 +24,7 @@ The scripts of the home page are about 57 KB compressed. Only about 8 KB run whe
 
 `src/components/Journey.astro` holds the text and the scroll timeline. `src/scene/flight.ts` draws the pictures.
 
-The section is ten screens tall (`height: 1000vh`), and inside it one screen stays in place (`position: sticky`). As you scroll,
+The section is seven and a half screens tall (`height: 760vh`, 680vh on small screens), and inside it one screen stays in place (`position: sticky`). As you scroll,
 GSAP moves a single number, `state.stop`, from 0 to 5. Everything else follows that number.
 
 ### How it starts
@@ -44,7 +44,8 @@ GSAP moves a single number, `state.stop`, from 0 to 5. Everything else follows t
 | 5 | Inside the desk monitor | The working editor |
 
 The timeline holds at each stop, then travels to the next. `scrub: 0.9` lets the picture catch up with the scroll over
-0.9 seconds, which is what makes it feel smooth.
+0.9 seconds, which is what makes it feel smooth. If scrolling ends between two stops, `settle()` finishes the trip in the
+direction the visitor was going. Browsers without the `scrollend` event leave the camera where it is.
 
 ### The camera
 
@@ -89,9 +90,16 @@ One slow wind moves all flakes on a page together, each also sways by itself, an
 |---|---|---|
 | Live request diagram | `src/components/DataFlow.astro` | GSAP moves a dot along SVG lines (`getPointAtLength`) and writes each command. The first read misses the cache, the second is answered from it. GSAP is loaded with the first request |
 | SkillDeck in five layers | `src/components/Platform.astro` | Real HTML tilted with CSS 3D (`rotateX(56deg) rotateZ(-24deg)`). Changing `--z` opens the stack at one layer. GSAP is loaded with the first request |
+| The project shelf | `src/components/Shelf.astro` | CSS 3D boxes and a small script, no library. Scroll position picks the open box, and boxes swap by how much cover shows, so the row keeps its width. The pointer moves `perspective-origin`. It draws only while something moves |
 | The editor | `src/components/Ide.astro` | Plain script: files, tabs, a Stack view and a terminal. Type `help` in it. Without JavaScript the files are ordinary links |
-| Project data flow | `src/components/Flow.astro` | CSS only: a dot hops between steps, each delayed a little more than the last |
+| Project data flow | `src/components/Flow.astro` | CSS: a dot hops between steps, each delayed a little more than the last. The text for each step is found in the project's `built` list, and the build stops if a step matches nothing |
+| Project screens | `src/components/Lightbox.astro` | A `<dialog>`. The picture grows out of its place with a view transition |
+| Toolbox | `src/components/Toolbox.astro` | Which tool belongs to which project comes from `src/data/uses.ts` |
+| Request through SkillDeck | `src/pages/work/skilldeck.astro` | The `requests` list names the parts each one uses. A name that is not in a layer stops the build |
+| Leaning pictures | `PhotoHead.astro`, `projects/[slug].astro` | The pointer sets a transform and a CSS transition smooths it |
 | Line beside the jobs | `src/pages/index.astro` | CSS scroll timeline (`animation-timeline: view()`), no script |
+| Theme change | `src/layouts/Base.astro`, `global.css` | A view transition: the new theme spreads from the button in a circle. It first waits (0.9 seconds at most) for the pictures of the new theme: `showPhoto()` for images, `setDay()` for the flight |
+| Header on inner pages | `src/layouts/Base.astro` | Slides away on the way down, returns on the way up |
 | Page changes | `src/styles/global.css` | CSS view transitions. A project's picture grows from the list into its page, because both share the name `project-<slug>` |
 
 Browsers without scroll timelines or view transitions show the same content without that effect.
@@ -131,6 +139,8 @@ the two can't overlap on any screen height. The rules are at the end of `Journey
 | `stack` | A wall of tool logos in CSS 3D | `scripts/pictures/make.mjs` |
 | `data`, `platform` | Backgrounds drawn in SVG | `scripts/pictures/make.mjs` |
 | `desk` | A photo from Unsplash. The code on its monitor is added live | Credit in the README |
+| `desk-light` | A daylight desk rendered by a small path tracer. Takes about five minutes | `scripts/pictures/desk.html` |
+| The other `-light` pictures | The same scenes on a light background, for the light theme | the same files |
 | Project screens | Real screens of each app, filled with made-up data | `public/shots/<slug>/` |
 
 Every picture is saved as WebP in two widths, and the browser picks one.

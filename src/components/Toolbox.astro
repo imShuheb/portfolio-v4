@@ -1,10 +1,36 @@
 ---
-// Toolbox as groups of icon tiles.
+// The toolbox. Picking a tool shows the projects it was used in; picking a project shows what it runs on.
+// Worked out from the project data in src/data/uses.ts. A tool no project here lists is a plain tile.
 import { hoverColour, lookup } from "../data/icons";
+import { projects } from "../data/projects";
 import { toolbox } from "../data/site";
+import { usedIn } from "../data/uses";
+
+const places = [
+  { id: "skilldeck", title: "SkillDeck", href: "/work/skilldeck" },
+  ...projects.map((p) => ({ id: p.slug, title: p.title, href: `/projects/${p.slug}` })),
+];
+const used = (tool: string) => {
+  const u = usedIn(tool);
+  return [...(u.skilldeck ? ["skilldeck"] : []), ...u.projects.map((p) => p.slug)];
+};
 ---
 
 <div class="toolbox">
+  <div class="group places">
+    <h3 class="label">Projects</h3>
+    <ul>
+      {
+        places.map((p) => (
+          <li>
+            <button type="button" data-place={p.id} data-href={p.href} aria-pressed="false">
+              {p.title}
+            </button>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
   {
     toolbox.map((group) => (
       <div class="group">
@@ -13,18 +39,26 @@ import { toolbox } from "../data/site";
           {group.items.map((item) => {
             const icon = lookup(item.icon);
             const brand = icon ? hoverColour(icon.hex) : undefined;
+            const where = used(item.name);
+            const Tag = where.length ? "button" : "div";
             return (
-              <li style={brand ? `--brand: ${brand}` : undefined}>
-                {icon ? (
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d={icon.path} />
-                  </svg>
-                ) : (
-                  <span class="badge" aria-hidden="true">
-                    {item.name.slice(0, 3).toLowerCase()}
-                  </span>
-                )}
-                <span>{item.name}</span>
+              <li>
+                <Tag
+                  class="tile"
+                  style={brand ? `--brand: ${brand}` : undefined}
+                  {...(where.length ? { type: "button", "data-tool": item.name, "data-in": where.join(" "), "aria-pressed": "false" } : {})}
+                >
+                  {icon ? (
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d={icon.path} />
+                    </svg>
+                  ) : (
+                    <span class="badge" aria-hidden="true">
+                      {item.name.slice(0, 3).toLowerCase()}
+                    </span>
+                  )}
+                  <span>{item.name}</span>
+                </Tag>
               </li>
             );
           })}
@@ -32,7 +66,52 @@ import { toolbox } from "../data/site";
       </div>
     ))
   }
+  <p class="answer" aria-live="polite">Pick a tool to see where I used it, or a project to see what it runs on.</p>
 </div>
+
+<script>
+  const box = document.querySelector<HTMLElement>(".toolbox")!;
+  const answer = box.querySelector<HTMLElement>(".answer")!;
+  const hint = answer.textContent!;
+  const buttons = [...box.querySelectorAll<HTMLButtonElement>("button")];
+  const places = buttons.filter((b) => b.dataset.place);
+  const tools = buttons.filter((b) => b.dataset.tool);
+  let picked: HTMLButtonElement | undefined;
+
+  const link = (place: HTMLElement, text = place.textContent!.trim()) => {
+    const a = document.createElement("a");
+    a.href = place.dataset.href!;
+    a.textContent = text;
+    return a;
+  };
+  function show(b?: HTMLButtonElement) {
+    const lit = !b
+      ? []
+      : b.dataset.tool
+        ? places.filter((p) => b.dataset.in!.split(" ").includes(p.dataset.place!))
+        : tools.filter((t) => t.dataset.in!.split(" ").includes(b.dataset.place!));
+    box.classList.toggle("asked", !!b);
+    buttons.forEach((x) => x.classList.toggle("lit", x === b || lit.includes(x)));
+    if (!b) answer.textContent = hint;
+    else if (b.dataset.tool) {
+      answer.replaceChildren(`I used ${b.dataset.tool} in `);
+      lit.forEach((p, i) => answer.append(i === 0 ? "" : i === lit.length - 1 ? " and " : ", ", link(p)));
+      answer.append(".");
+    } else {
+      answer.replaceChildren(`${b.textContent!.trim()} uses ${lit.length} of these. `, link(b, "Read the case study"));
+    }
+  }
+  // Pointing previews; a click keeps the answer until it is clicked again.
+  for (const b of buttons) {
+    b.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && !picked && show(b));
+    b.addEventListener("pointerleave", () => !picked && show());
+    b.addEventListener("click", () => {
+      picked = picked === b ? undefined : b;
+      buttons.forEach((x) => x.setAttribute("aria-pressed", String(x === picked)));
+      show(picked);
+    });
+  }
+</script>
 
 <style>
   .toolbox {
@@ -48,20 +127,35 @@ import { toolbox } from "../data/site";
     gap: var(--s2);
   }
   li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .places ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .tile,
+  button {
     display: flex;
     align-items: center;
-    gap: var(--s3);
+    gap: 10px;
     min-height: 48px;
-    padding: var(--s3) var(--s4);
+    padding: var(--s3) 14px;
     border: 1px solid var(--line);
     border-radius: var(--r2);
     background: var(--surface);
-    font-size: 0.875rem;
-    line-height: 1.3;
+    font: 400 0.875rem/1.3 var(--sans);
+    text-align: left;
     color: var(--ink);
     transition:
       border-color 150ms,
-      color 150ms;
+      opacity 150ms;
+  }
+  button {
+    cursor: pointer;
+  }
+  .places button {
+    min-height: 44px;
   }
   svg {
     flex: none;
@@ -70,10 +164,20 @@ import { toolbox } from "../data/site";
     fill: var(--muted);
     transition: fill 150ms;
   }
-  li:hover {
+  button:hover {
     border-color: var(--muted);
   }
-  li:hover svg {
+  .asked :is(.tile, button):not(.lit) {
+    opacity: 0.38;
+  }
+  button.lit {
+    border-color: var(--accent);
+  }
+  button[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  button:hover svg,
+  .lit svg {
     fill: var(--brand, var(--ink));
   }
   .badge {
@@ -87,13 +191,41 @@ import { toolbox } from "../data/site";
     letter-spacing: -0.02em;
     color: var(--muted);
   }
+  /* Stays in view at the bottom of the screen while the tools are. */
+  .answer {
+    display: none;
+    position: sticky;
+    bottom: 16px;
+    min-height: 60px;
+    padding: var(--s3) var(--s5);
+    border-radius: var(--r2);
+    background: #0a1228;
+    box-shadow: 0 0 0 1px rgb(200 218 255 / 0.16), 0 12px 30px -10px rgb(5 12 34 / 0.5);
+    color: #e9f0fb;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  :global(.js) .answer {
+    display: block;
+    align-content: center;
+  }
+  .answer :global(a) {
+    color: #ffb066;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   @media (max-width: 640px) {
     ul {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    li {
+    .tile,
+    button {
       padding: var(--s3);
       gap: var(--s2);
+    }
+    .answer {
+      min-height: 72px;
+      padding-inline: var(--s4);
     }
   }
 </style>

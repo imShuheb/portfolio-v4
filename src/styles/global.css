@@ -137,6 +137,14 @@ a:hover {
   color: var(--accent-ink);
 }
 
+.brand-mark {
+  --mark: var(--day);
+  fill: var(--mark);
+}
+[data-theme="dark"] .brand-mark {
+  --mark: var(--night);
+}
+
 /* ---------- Type ---------- */
 h1,
 h2,
@@ -505,6 +513,26 @@ td.mono {
   ::view-transition-group(*) {
     animation-duration: 380ms;
     animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+  }
+
+  /* Changing the theme: the new one spreads out from its button, as one picture. */
+  .theming :is(img, a) {
+    view-transition-name: none !important;
+  }
+  .theming::view-transition-old(root) {
+    animation: none;
+  }
+  .theming::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: spread 560ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+@keyframes spread {
+  from {
+    clip-path: circle(0 at var(--from));
+  }
+  to {
+    clip-path: circle(var(--reach) at var(--from));
   }
 }
 

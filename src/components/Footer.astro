@@ -30,7 +30,10 @@ const groups = [
     <div>
       <h2>Have a role or a project in mind?</h2>
       <p>I'm open to full stack and backend roles. Email is the fastest way to reach me.</p>
-      <a class="btn btn-primary" href={`mailto:${site.email}`}>{site.email}</a>
+      <div class="mail">
+        <a class="btn btn-primary" href={`mailto:${site.email}`}>{site.email}</a>
+        <button class="btn" type="button" data-copy={site.email}>Copy address</button>
+      </div>
     </div>
     <div class="groups">
       {
@@ -60,6 +63,21 @@ const groups = [
 </footer>
 
 <script>
+  // For visitors whose browser has no mail app behind the link.
+  const copy = document.querySelector<HTMLButtonElement>("[data-copy]")!;
+  const label = copy.textContent!;
+  let reset = 0;
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(copy.dataset.copy!);
+      copy.textContent = "Copied";
+    } catch {
+      copy.textContent = "Couldn't copy";
+    }
+    clearTimeout(reset);
+    reset = window.setTimeout(() => (copy.textContent = label), 2000);
+  });
+
   const root = document.documentElement;
   const footer = document.querySelector<HTMLElement>(".site-footer")!;
   const name = footer.querySelector<HTMLElement>(".name")!;
@@ -286,20 +304,44 @@ const groups = [
 </script>
 
 <style>
+  .mail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s3);
+    margin-top: var(--s6);
+  }
+  .mail button {
+    min-width: 9.5rem;
+    justify-content: center;
+    border-color: rgb(var(--rule) / 0.35);
+    color: var(--ink);
+  }
+  .mail button:hover {
+    border-color: rgb(var(--rule) / 0.65);
+    background: rgb(var(--rule) / 0.1);
+    color: var(--ink);
+  }
+  :global(html:not(.js)) .mail button {
+    display: none;
+  }
   .site-footer {
-    /* Always night, like the opening, so the page ends where it began. */
-    --ink: #f4f7ff;
-    --muted: #a9b9dc;
-    --accent: #ffb066;
-    --accent-hover: #ffc48c;
-    --accent-ink: #1d1206;
+    /* Deeper than the page in both themes, so that white snow shows on it. */
+    --sky: radial-gradient(90% 70% at 72% 100%, #a9c5ef, transparent), #d5e2f4;
+    --rule: 62 90 146;
+    --muted: #3f4f6b;
     --side: max(24px, (100cqw - 1600px) / 2);
     container-type: inline-size;
     position: relative;
     overflow: hidden;
     padding-top: clamp(72px, 9vw, 136px);
-    background: radial-gradient(90% 70% at 72% 100%, #1b3a80, transparent), #0a1430;
+    background: var(--sky);
     color: var(--ink);
+  }
+  :global([data-theme="dark"]) .site-footer {
+    --ink: #f4f7ff;
+    --muted: #a9b9dc;
+    --sky: radial-gradient(90% 70% at 72% 100%, #1b3a80, transparent), #0a1430;
+    --rule: 200 218 255;
   }
   .top {
     display: grid;
@@ -343,7 +385,7 @@ const groups = [
     color: var(--ink);
     font-weight: 500;
     text-decoration: underline;
-    text-decoration-color: rgb(169 185 220 / 0.4);
+    text-decoration-color: rgb(var(--rule) / 0.4);
     text-decoration-thickness: 1.5px;
     text-underline-offset: 5px;
     transition: text-decoration-color 150ms, color 150ms;
@@ -409,6 +451,9 @@ const groups = [
     }
     .groups a {
       padding-block: 8px;
+    }
+    .mail {
+      display: grid;
     }
     .top .btn {
       width: 100%;

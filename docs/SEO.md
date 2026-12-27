@@ -10,20 +10,21 @@ Everything search engines and link previews are told comes from one file: `src/d
 | `/work/skilldeck` | SkillDeck: Multi-Tenant SaaS Case Study \| Mohammed Shuheb |
 | `/projects` | Projects and Case Studies \| Mohammed Shuheb |
 | `/about` | About Mohammed Shuheb, Full Stack Developer |
-| `/projects/apipulse` | ApiPulse: API Monitoring for Node.js |
-| `/projects/archivemaster` | ArchiveMaster: Sort Photos and Files by Date |
-| `/projects/b-hero` | B-Hero: Blood Donation App |
-| `/projects/counselling-platform` | Counselling Platform: Chat and Voice Calls |
-| `/projects/event-ecosystem` | Event Ecosystem: QR Tickets and Check-In |
-| `/projects/private-storage` | Private Storage: Self-Hosted S3 File Explorer |
-| `/projects/shortli` | ShortLi: URL Shortener on Cloudflare Workers |
-| `/projects/unused-assets-finder` | Unused Assets Finder: VS Code Extension |
+| `/projects/apipulse` | ApiPulse: API Monitoring for Node.js \| Mohammed Shuheb |
+| `/projects/archivemaster` | ArchiveMaster: Sort Photos by Date \| Mohammed Shuheb |
+| `/projects/b-hero` | B-Hero: Blood Donation App \| Mohammed Shuheb |
+| `/projects/counselling-platform` | Counselling Platform: Chat and Voice Calls \| Mohammed Shuheb |
+| `/projects/event-ecosystem` | Event Ecosystem: QR Tickets and Check-In \| Mohammed Shuheb |
+| `/projects/private-storage` | Private Storage: Self-Hosted S3 Explorer \| Mohammed Shuheb |
+| `/projects/shortli` | ShortLi: URL Shortener with Analytics \| Mohammed Shuheb |
+| `/projects/unused-assets-finder` | Unused Assets Finder: VS Code Extension \| Mohammed Shuheb |
 
 The 404 page is marked `noindex` and is left out of the sitemap.
 
 ## Rules
 
-- **Titles** have at most 60 characters and start with what the page is about.
+- **Titles** start with what the page is about. The name is added by itself, and both together have at most 60 characters.
+  Link previews show the title without the name, because they print the site's name above it.
 - **Descriptions** have 110 to 160 characters: what it is, who it is for or how it is built. Facts only.
 - The build stops if a page has no entry or breaks these limits.
 - Every page has one `h1`.
@@ -42,7 +43,8 @@ The 404 page is marked `noindex` and is left out of the sitemap.
 | `icon`, `apple-touch-icon` | The orange S in the tab, in Google results (`favicon.ico`, `favicon-96.png`, `favicon.svg`) and on a phone's home screen |
 | `theme-color` | The colour of the browser bar on phones, for each theme |
 
-**Share pictures** are 1200x630 JPEG. Projects use their cover (`/og/<slug>.jpg`, made by `src/pages/og/[slug].jpg.ts`); other pages use `public/og.jpg`.
+**Share pictures** are 1200x630 JPEG. Projects use their cover (`/og/<slug>.jpg`, made by `src/pages/og/[slug].jpg.ts`); the main pages have their own, `public/og.jpg` and
+`public/share/`, drawn by `scripts/pictures/share.mjs`. After adding a project, run `npm run pictures share-projects`.
 
 ## Structured data
 
@@ -51,6 +53,7 @@ Each page describes itself in [schema.org](https://schema.org) terms, so search 
 | Page | Types |
 |---|---|
 | All | `Person` (name, job, city, skills, GitHub, LinkedIn) and `WebSite` |
+| Home, SkillDeck | `WebPage` |
 | About | `ProfilePage` |
 | Projects | `CollectionPage` with the list of projects |
 | A project | `SoftwareSourceCode` if its code is public, otherwise `CreativeWork` |

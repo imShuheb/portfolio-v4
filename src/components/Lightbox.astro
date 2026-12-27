@@ -1,0 +1,161 @@
+---
+// Shows any link marked `data-zoom` as a large picture over the page. The links lead to the
+// picture itself, so they work without JavaScript. Arrow keys, buttons and swipes change picture.
+---
+
+<dialog class="zoom" aria-label="Screens">
+  <img alt="" />
+  <div class="bar">
+    <p aria-live="polite"></p>
+    <div class="keys">
+      <button type="button" data-by="-1" aria-label="Previous screen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+      </button>
+      <button type="button" data-by="1" aria-label="Next screen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+      </button>
+      <button type="button" data-close aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>("dialog.zoom")!;
+  const large = dialog.querySelector("img")!;
+  const words = dialog.querySelector("p")!;
+  const links = [...document.querySelectorAll<HTMLAnchorElement>("[data-zoom]")];
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let at = 0;
+
+  function show(i: number) {
+    at = (i + links.length) % links.length;
+    const small = links[at].querySelector("img")!;
+    large.width = Number(small.getAttribute("width"));
+    large.height = Number(small.getAttribute("height"));
+    large.src = links[at].href;
+    large.alt = small.alt;
+    words.textContent = small.alt;
+  }
+  /** The picture grows out of its place on the page, and shrinks back into it. */
+  function travel(from: HTMLElement, to: HTMLElement, change: () => void) {
+    if (!document.startViewTransition || still.matches) return change();
+    from.style.viewTransitionName = "zoomed";
+    const move = document.startViewTransition(() => {
+      from.style.viewTransitionName = "";
+      change();
+      to.style.viewTransitionName = "zoomed";
+    });
+    move.finished.finally(() => (to.style.viewTransitionName = ""));
+  }
+  function close() {
+    travel(large, links[at], () => dialog.close());
+  }
+
+  links.forEach((a, i) =>
+    a.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      travel(a, large, () => {
+        show(i);
+        dialog.showModal();
+      });
+    }),
+  );
+  dialog.addEventListener("click", (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("button");
+    if (b?.dataset.by) show(at + Number(b.dataset.by));
+    else if (e.target !== large && !(e.target as Element).closest("p")) close();
+  });
+  dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    close();
+  });
+  dialog.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") show(at + 1);
+    else if (e.key === "ArrowLeft") show(at - 1);
+  });
+  let from = 0;
+  dialog.addEventListener("touchstart", (e) => (from = e.touches[0].clientX), { passive: true });
+  dialog.addEventListener("touchend", (e) => {
+    const dx = e.changedTouches[0].clientX - from;
+    if (Math.abs(dx) > 48 && e.touches.length === 0) show(at - Math.sign(dx));
+  });
+</script>
+
+<style>
+  .zoom {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: clamp(12px, 2.4vw, 32px);
+    border: 0;
+    background: transparent;
+    color: #e9f0fb;
+    touch-action: pan-y pinch-zoom;
+  }
+  .zoom[open] {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: var(--s4);
+  }
+  .zoom::backdrop {
+    background: rgb(6 11 28 / 0.96);
+  }
+  .zoom img {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    place-self: center;
+    border-radius: 8px;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s5);
+    width: min(1120px, 100%);
+    margin-inline: auto;
+  }
+  .bar p {
+    max-width: var(--measure);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .keys {
+    display: flex;
+    flex: none;
+    gap: var(--s2);
+  }
+  button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #1b2a4e;
+    color: inherit;
+    cursor: pointer;
+    transition: background 150ms;
+  }
+  button:hover {
+    background: #2c3e70;
+  }
+  button:focus-visible {
+    outline-color: #ffb066;
+  }
+  svg {
+    width: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+</style>

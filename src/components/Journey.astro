@@ -8,7 +8,8 @@ import { slugify, toolUses } from "../data/uses";
 import DataFlow from "./DataFlow.astro";
 import Platform from "./Platform.astro";
 
-type Pin = [name: string, x: number, y: number]; // position in the photo, 0 to 1
+// Position in the picture, 0 to 1. The second pair is for the light one, where it differs.
+type Pin = [name: string, x: number, y: number, dayX?: number, dayY?: number];
 interface Stop {
   photo: string;
   nav: string;
@@ -27,7 +28,7 @@ const stops: Stop[] = [
     title: "Shipped in containers",
     text: "GitHub Actions builds each service into a Docker image. Helm rolls it out to Kubernetes on DigitalOcean, and Cloudflare serves the media.",
     link: { href: "/work/skilldeck", label: "How I deploy SkillDeck" },
-    pins: [["Docker", 0.735, 0.405], ["GitHub Actions", 0.825, 0.212], ["Kubernetes", 0.56, 0.8], ["Helm", 0.675, 0.79], ["DigitalOcean", 0.76, 0.78], ["Cloudflare", 0.838, 0.77]],
+    pins: [["Docker", 0.735, 0.405, 0.783, 0.42], ["GitHub Actions", 0.825, 0.212, 0.85, 0.262], ["Kubernetes", 0.56, 0.8], ["Helm", 0.675, 0.79], ["DigitalOcean", 0.76, 0.78], ["Cloudflare", 0.852, 0.745]],
   },
   {
     photo: "data",
@@ -53,7 +54,9 @@ const stops: Stop[] = [
     text: "React and Next.js in front, Node.js behind. Keep scrolling to step into the editor and open my projects.",
   },
 ];
-const photo = (name: string) => ({ src: `/photos/${name}.webp`, srcset: `/photos/${name}-1280.webp 1280w, /photos/${name}.webp 2560w`, sizes: "100vw" });
+// Each picture has a light and a dark version; showPhoto() in Base.astro picks one.
+const photo = (name: string) => ({ "data-photo": name, sizes: "100vw" });
+const plainPhoto = (name: string) => `/photos/${name}-light.webp`; // without JavaScript the page is light
 
 // The snow over the first picture until the flight takes over. Moved by the graphics chip alone.
 const drift = Array.from({ length: 22 }, (_, i) => {
@@ -71,6 +74,8 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
   <span class="anchor" id="projects"></span>
   <div class="stage">
     <img class="poster" {...photo("hero")} alt="" width="2560" height="1440" fetchpriority="high" />
+    <script is:inline>showPhoto(document.currentScript.previousElementSibling)</script>
+    <noscript><img class="poster" src={plainPhoto("hero")} alt="" /></noscript>
     <div class="drift" aria-hidden="true">{drift.map((style) => <i style={style} />)}</div>
     <canvas id="flight" aria-hidden="true"></canvas>
     <div class="caption hero" data-caption="0">
@@ -90,15 +95,17 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       stops.map((s, i) => (
         <div class="caption" data-caption={i + 1}>
           <img class="still" {...photo(s.photo)} alt="" loading="lazy" />
+          <script is:inline>showPhoto(document.currentScript.previousElementSibling)</script>
+          <noscript><img class="still" src={plainPhoto(s.photo)} alt="" loading="lazy" /></noscript>
           {s.pins && (
             <ul class="pins" aria-label={`${s.nav} tools`}>
-              {s.pins.map(([name, x, y]) => {
+              {s.pins.map(([name, x, y, dayX = x, dayY = y]) => {
                 const mark = brandMark(name);
                 return (
-                <li data-x={x} data-y={y}>
+                <li data-night={`${x} ${y}`} data-day={`${dayX} ${dayY}`}>
                   <button type="button" data-go={slugify(name)}>
                     {mark && (
-                      <svg viewBox="0 0 24 24" aria-hidden="true" fill={mark.colour}>
+                      <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" style={mark.style}>
                         <path d={mark.path} />
                       </svg>
                     )}
@@ -159,6 +166,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
   const canvas = document.querySelector<HTMLCanvasElement>("#flight")!;
   const ide = document.querySelector<HTMLElement>("#ide")!;
   const state = { stop: 0 };
+  const isDay = () => root.dataset.theme !== "dark";
   let flight: Flight | undefined;
   let onScreen = true;
   let arrived = 0;
@@ -175,13 +183,14 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
   const pins = [...document.querySelectorAll<HTMLElement>(".pins li")].map((el) => ({
     el,
     shot: Number(el.closest<HTMLElement>("[data-caption]")!.dataset.caption),
-    at: [Number(el.dataset.x), Number(el.dataset.y)] as [number, number],
+    night: el.dataset.night!.split(" ").map(Number) as [number, number],
+    day: el.dataset.day!.split(" ").map(Number) as [number, number],
     width: 0,
   }));
   function placePins(flight: Flight) {
     for (const p of pins) {
       if (Math.abs(state.stop - p.shot) > 0.5) continue;
-      const [x, y] = flight.project(p.shot, p.at);
+      const [x, y] = flight.project(p.shot, isDay() ? p.day : p.night);
       p.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       // Screens differ in shape: leave out pins that would meet the text, the header or the edges.
       p.width ||= (p.el.firstElementChild as HTMLElement).offsetWidth;
@@ -215,6 +224,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       // Hold at each stop with a slow push, then travel to the next.
       tl.addLabel("s0", 0).to(captions[0], { autoAlpha: 0, duration: 0.4 }, 0.15);
       let t = 0.1;
+      const trips: [start: number, end: number, from: number][] = [[0.1, 1.4, 0]];
       for (let i = 1; i <= 4; i++) {
         tl.to(state, { stop: i - 0.03, duration: 1.3, ease: "sine.inOut" }, t);
         t += 1.3;
@@ -232,6 +242,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
         tl.addLabel(`s${i}`, t + 0.3);
         tl.to(state, { stop: i + 0.04, duration: 0.8 }, t);
         t += 0.8;
+        trips.push([t, t + (i < 4 ? 1.3 : 1.4), i]);
         tl.to(captions[i], { autoAlpha: 0, duration: 0.25 }, t - 0.15);
       }
       tl.to(state, { stop: 5, duration: 1.4, ease: "sine.inOut" }, t);
@@ -249,7 +260,36 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
         const st = tl.scrollTrigger!;
         scrollTo({ top: st.start + ((st.end - st.start) * tl.labels[`s${n}`]) / tl.duration() + 1, behavior: "smooth" });
       };
+      // Coming to rest between two pictures leaves a blurred view, so the camera finishes the trip.
+      // `scrollend` waits for the finger to lift and for momentum to run out; the pause is for slow wheels.
+      let before = scrollY;
+      let down = true;
+      let rest = 0;
+      const heading = () => {
+        clearTimeout(rest);
+        if (scrollY !== before) down = scrollY > before;
+        before = scrollY;
+      };
+      const settle = () => {
+        const st = tl.scrollTrigger!;
+        const time = st.progress * tl.duration();
+        const trip = trips.find(([a, b]) => time > a + 0.12 && time < b - 0.12);
+        if (!trip || !st.isActive) return;
+        // Always onwards, never back against the visitor's own scrolling.
+        const to = trip[2] + (down ? 1 : 0);
+        if (to === 5 && !wide) return;
+        jumpTo(to);
+      };
+      const pauseThenSettle = () => {
+        clearTimeout(rest);
+        rest = window.setTimeout(settle, 260);
+      };
+      addEventListener("scroll", heading, { passive: true });
+      addEventListener("scrollend", pauseThenSettle);
       return () => {
+        removeEventListener("scroll", heading);
+        removeEventListener("scrollend", pauseThenSettle);
+        clearTimeout(rest);
         if (stage.contains(ide)) journey.after(ide);
         root.classList.remove("docked", "landed");
       };
@@ -277,7 +317,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     const small = innerWidth < 961;
     try {
       await document.fonts.load('500 40px "Geist Mono Variable"');
-      flight = await createFlight(canvas, small, state.stop, placePins);
+      flight = await createFlight(canvas, small, state.stop, isDay(), placePins);
     } catch (error) {
       console.warn(error);
       // Fall back to the stacked version.
@@ -289,6 +329,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     }
     flight.stop = state.stop;
     flight.setSnow(root.dataset.snow !== "off");
+    flight.setDay(isDay()); // in case the theme changed meanwhile
     canvas.classList.add("ready");
     run();
 
@@ -299,6 +340,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       width = innerWidth;
       flight!.resize();
     }).observe(canvas);
+    addEventListener("themechange", (e) => (e as CustomEvent<Promise<void>[]>).detail.push(flight!.setDay(isDay())));
     addEventListener("snowchange", () => flight!.setSnow(root.dataset.snow !== "off"));
     new IntersectionObserver(([e]) => {
       onScreen = e.isIntersecting;
@@ -355,17 +397,72 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
 
 <style>
   .journey {
-    /* Always night here, whichever theme the rest of the site uses. */
+    /* By day. The two diagrams take their colours from here as well. */
+    --dusk: 238 243 249; /* the haze behind text */
+    --accent: #a33a08; /* a little deeper, for small text on the blue */
+    --veil: 0.95;
+    --glass: rgb(255 255 255 / 0.8);
+    --tint: #ffffff;
+    --line: transparent;
+    --rail: rgb(255 255 255 / 0.78);
+    --pin: rgb(255 255 255 / 0.95);
+    --pin-hover: #dfe9f8;
+    --note: #12203a;
+    --note-ink: #f4f7ff;
+    --wire: rgb(58 92 160 / 0.45);
+    --edge: rgb(58 92 160 / 0.22);
+    --lift: rgb(38 66 118 / 0.2);
+    --packet: var(--accent);
+    --card: linear-gradient(160deg, #ffffff, #f1f6fd);
+    --card-hover: linear-gradient(160deg, #ffffff, #dde8f8);
+    --panel: rgb(255 255 255 / 0.9);
+    --button: #dce7f6;
+    --button-hover: #c9d9f0;
+    --code: #1f56ad;
+    --plate: linear-gradient(150deg, rgb(255 255 255 / 0.9), rgb(214 227 246 / 0.92));
+    --plate-on: linear-gradient(150deg, #ffffff, #e3edfb);
+    --under-1: #b7c9e5;
+    --under-2: #a7bcdc;
+    --key: linear-gradient(145deg, #ffffff, #dfe9f7 75%);
+    --key-hover: linear-gradient(145deg, #ffffff, #c9daf3 75%);
+    --shine: #ffffff;
+    --toward: #12203a;
+    position: relative;
+    background: rgb(var(--dusk));
+    color: var(--ink);
+  }
+  :global([data-theme="dark"]) .journey {
     --ink: #f4f7ff;
-    --accent: #ffb066;
-    --accent-hover: #ffc48c;
-    --accent-ink: #1d1206;
+    --muted: #a9b9dc;
+    --dusk: 5 10 26;
+    --veil: 0.8;
     --glass: rgb(20 32 66 / 0.62);
     --tint: rgb(44 62 112 / 0.8);
-    --line: transparent;
-    position: relative;
+    --rail: none;
+    --pin: rgb(22 35 74 / 0.94);
+    --pin-hover: #2b4080;
+    --note: #f4f7ff;
+    --note-ink: #12203a;
+    --wire: rgb(140 170 240 / 0.38);
+    --edge: rgb(140 170 240 / 0.26);
+    --lift: rgb(0 0 0 / 0.45);
+    --packet: #ffd2a3;
+    --card: linear-gradient(160deg, #1c2d5c, #101b3c);
+    --card-hover: linear-gradient(160deg, #263b75, #16244e);
+    --panel: rgb(9 16 38 / 0.88);
+    --button: #24376b;
+    --button-hover: #304988;
+    --code: #8fbcff;
+    --glow: brightness(1.3);
+    --plate: linear-gradient(150deg, rgb(42 66 130 / 0.86), rgb(15 26 60 / 0.9));
+    --plate-on: linear-gradient(150deg, rgb(58 86 160 / 0.96), rgb(22 36 80 / 0.96));
+    --under-1: #0c1636;
+    --under-2: #0a1230;
+    --key: linear-gradient(145deg, #30488c, #152250 75%);
+    --key-hover: linear-gradient(145deg, #4866b8, #203270 75%);
+    --shine: rgb(180 205 255 / 0.5);
+    --toward: #ffffff;
     background: #0a1328;
-    color: var(--ink);
   }
   .anchor {
     position: absolute;
@@ -406,7 +503,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     position: absolute;
     top: -2%;
     border-radius: 50%;
-    background: radial-gradient(#fff, rgb(255 255 255 / 0.55) 40%, transparent 70%);
+    background: radial-gradient(var(--flake), color-mix(in srgb, var(--flake) 55%, transparent) 40%, transparent 70%);
     animation: fall linear infinite;
   }
   @keyframes fall {
@@ -428,6 +525,8 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
   }
   .still {
     z-index: -1;
+  }
+  :global([data-theme="dark"]) .still {
     filter: brightness(0.75);
   }
   .caption {
@@ -446,15 +545,24 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     position: absolute;
     inset: 0;
     z-index: 0;
-    background: linear-gradient(90deg, rgb(5 10 26 / 0.92), rgb(5 10 26 / 0.8) 30%, transparent 60%);
+    background: linear-gradient(90deg, rgb(var(--dusk) / 0.92), rgb(var(--dusk) / 0.8) 30%, transparent 60%);
     pointer-events: none;
+  }
+  /* Dark text needs the haze to reach further over the dark editor than light text needs shade. */
+  @media (min-width: 961px) {
+    :global([data-theme="light"]) .caption::before {
+      background: linear-gradient(90deg, rgb(var(--dusk) / 0.96), rgb(var(--dusk) / 0.92) 34%, transparent 47%);
+    }
+    :global([data-theme="light"]) .hero::before {
+      background: linear-gradient(90deg, rgb(var(--dusk) / 0.9) 38%, transparent 56%);
+    }
   }
   .hero {
     align-items: flex-end;
     padding-bottom: clamp(48px, 10vh, 104px);
   }
   .hero::before {
-    background: linear-gradient(20deg, rgb(5 10 26 / 0.8), rgb(5 10 26 / 0.35) 45%, transparent 70%);
+    background: linear-gradient(20deg, rgb(var(--dusk) / 0.8), rgb(var(--dusk) / 0.35) 45%, transparent 70%);
   }
   .hero h1 {
     max-width: 12ch;
@@ -506,7 +614,6 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     display: none;
   }
   .caption :global(.board) {
-    --muted: #a9b9dc;
     position: absolute;
     top: calc(50% + var(--header) / 2);
     left: calc(max(24px, (100vw - var(--width)) / 2) + min(30rem, 36vw) + 56px);
@@ -520,7 +627,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
 
   /* Live: everything shares one pinned screen. */
   :global(.live) .journey {
-    height: 1000vh;
+    height: 760vh;
   }
   :global(.live) .stage {
     position: sticky;
@@ -540,8 +647,13 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     inset: 0 0 auto;
     z-index: 1;
     height: 150px;
-    background: linear-gradient(rgb(5 10 26 / 0.62), rgb(5 10 26 / 0.44) 30%, rgb(5 10 26 / 0.16) 65%, transparent);
+    background: linear-gradient(rgb(var(--dusk) / 0.62), rgb(var(--dusk) / 0.44) 30%, rgb(var(--dusk) / 0.16) 65%, transparent);
     pointer-events: none;
+    transition: opacity 200ms;
+  }
+  /* In the editor the header is solid, and the shade would only grey the tabs. */
+  :global(.live.landed) .stage::before {
+    opacity: 0;
   }
   :global(.live) .still {
     display: none;
@@ -586,7 +698,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       padding: 7px 13px 7px 34px;
       border: 0;
       border-radius: 17px;
-      background: rgb(22 35 74 / 0.94);
+      background: var(--pin);
       color: var(--ink);
       font: 500 0.875rem/20px var(--sans);
       text-align: left;
@@ -611,7 +723,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       height: 8px;
       border-radius: 50%;
       background: var(--accent);
-      box-shadow: 0 0 12px 3px rgb(255 176 102 / 0.55);
+      box-shadow: 0 0 12px 3px color-mix(in srgb, var(--accent) 45%, transparent);
     }
     /* Details open in their own card above the pin, so the pin keeps its size. */
     .pins small {
@@ -622,8 +734,8 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       max-width: 17rem;
       padding: 10px 14px;
       border-radius: 8px;
-      background: #f4f7ff;
-      color: #12203a;
+      background: var(--note);
+      color: var(--note-ink);
       font-size: 0.875rem;
       font-weight: 500;
       line-height: 1.4;
@@ -634,7 +746,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       transition: opacity 160ms, translate 160ms;
     }
     .pins button:is(:hover, :focus-visible) {
-      background: #2b4080;
+      background: var(--pin-hover);
     }
     .pins button:is(:hover, :focus-visible) small {
       opacity: 1;
@@ -648,6 +760,8 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     top: 50%;
     translate: 0 -50%;
     display: grid;
+    border-radius: 17px;
+    background: var(--rail);
   }
   .stops button {
     position: relative;
@@ -695,7 +809,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
 
   @media (max-width: 960px) {
     :global(.live) .journey {
-      height: 820vh;
+      height: 680vh;
     }
     /* A column: the diagram takes the room that the text leaves. */
     .caption,
@@ -712,7 +826,11 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     }
     .caption::before,
     .hero::before {
-      background: linear-gradient(0deg, rgb(5 10 26 / 0.7), rgb(5 10 26 / 0.3) 60%, transparent);
+      background: linear-gradient(0deg, rgb(var(--dusk) / 0.7), rgb(var(--dusk) / 0.3) 60%, transparent);
+    }
+    /* By day only the text gets haze, so the editor above it stays clear. */
+    :global([data-theme="light"]) .caption::before {
+      background: none;
     }
     /* Shade as tall as the text, whatever the screen. */
     .caption .wrap::before {
@@ -720,7 +838,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       position: absolute;
       inset: -90px 0 -72px;
       z-index: -1;
-      background: linear-gradient(transparent, rgb(5 10 26 / 0.8) 100px);
+      background: linear-gradient(transparent, rgb(var(--dusk) / var(--veil)) 100px);
       pointer-events: none;
     }
     .poster {
@@ -759,6 +877,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       translate: none;
       display: flex;
       justify-content: center;
+      background: none;
     }
     .stops button {
       width: 44px;
@@ -827,13 +946,20 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       order: 1;
       height: 100%;
     }
+    /* The heading starts right below the header. */
+    :global(.live) .stage::before {
+      height: 64px;
+    }
     /* The shade runs from the side here. */
     .caption .wrap::before {
       display: none;
     }
     .caption::before,
     .hero::before {
-      background: linear-gradient(90deg, rgb(5 10 26 / 0.92), rgb(5 10 26 / 0.78) 38%, transparent 72%);
+      background: linear-gradient(90deg, rgb(var(--dusk) / 0.92), rgb(var(--dusk) / 0.78) 38%, transparent 72%);
+    }
+    :global([data-theme="light"]) .caption::before {
+      background: linear-gradient(90deg, rgb(var(--dusk) / 0.95), rgb(var(--dusk) / 0.9) 42%, transparent 62%);
     }
     .hero h1 {
       max-width: 14ch;

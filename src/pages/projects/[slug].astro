@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { imageMetadata } from "astro/assets/utils";
 import Flow from "../../components/Flow.astro";
+import Lightbox from "../../components/Lightbox.astro";
 import Thumb from "../../components/Thumb.astro";
 import Base from "../../layouts/Base.astro";
 import { projects, type Project } from "../../data/projects";
@@ -40,7 +41,7 @@ for (const img of phones.length ? [] : images) {
 }
 ---
 
-<Base image={{ src: `/og/${p.slug}.jpg`, alt: p.cover }}>
+<Base>
   <section class="wrap head">
     <p class="back"><a href="/projects">All projects</a></p>
     <h1>{p.title}</h1>
@@ -105,7 +106,7 @@ for (const img of phones.length ? [] : images) {
       <section class="wrap section">
         <h2 class="screens-title">How data moves through it</h2>
         <div class="flow-frame">
-          <Flow steps={p.flow} />
+          <Flow steps={p.flow} built={p.built} />
         </div>
       </section>
     )
@@ -115,11 +116,13 @@ for (const img of phones.length ? [] : images) {
     images.length > 0 && (
       <section class="wrap section">
         <h2 class="screens-title">Screens</h2>
-        <p class="muted">Screens from the app, filled with made-up names and numbers.</p>
+        <p class="muted">Screens from the app, filled with made-up names and numbers. Select one to see it larger.</p>
         {phones.length > 0 && (
           <div class="phones">
             {phones.map((img) => (
-              <img src={img.src} alt={img.alt} width={img.width} height={img.height} loading="lazy" />
+              <a href={img.src} data-zoom>
+                <img src={img.src} alt={img.alt} width={img.width} height={img.height} loading="lazy" />
+              </a>
             ))}
           </div>
         )}
@@ -127,15 +130,14 @@ for (const img of phones.length ? [] : images) {
           {rows.map((row) => (
             <div class="pair">
               {row.map((img) => (
-                <img
+                <a
                   class="shot"
+                  href={img.src}
+                  data-zoom
                   style={`flex:${img.ratio} 1 0;${row.length === 1 ? `max-width:${img.ratio < 1 ? 400 : img.width}px` : ""}`}
-                  src={img.src}
-                  alt={img.alt}
-                  width={img.width}
-                  height={img.height}
-                  loading="lazy"
-                />
+                >
+                  <img src={img.src} alt={img.alt} width={img.width} height={img.height} loading="lazy" />
+                </a>
               ))}
             </div>
           ))}
@@ -154,7 +156,24 @@ for (const img of phones.length ? [] : images) {
       <Thumb project={next} sizes="(max-width: 640px) 100vw, 650px" />
     </a>
   </section>
+  {images.length > 0 && <Lightbox />}
 </Base>
+
+<script>
+  // The cover and the next project's picture turn towards the pointer, like a box in the hand.
+  if (matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches) {
+    for (const area of document.querySelectorAll<HTMLElement>(".cover, a.next")) {
+      const picture = area.querySelector<HTMLElement>(".thumb")!;
+      area.addEventListener("pointermove", (e) => {
+        const r = area.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width - 0.5;
+        const y = (e.clientY - r.top) / r.height - 0.5;
+        picture.style.transform = `perspective(1400px) rotateY(${(x * 9).toFixed(2)}deg) rotateX(${(-y * 7).toFixed(2)}deg)`;
+      }, { passive: true });
+      area.addEventListener("pointerleave", () => (picture.style.transform = ""));
+    }
+  }
+</script>
 
 <style>
   .head {
@@ -185,12 +204,19 @@ for (const img of phones.length ? [] : images) {
   .cover {
     padding-bottom: var(--s8);
   }
+  .cover :global(.thumb),
+  .next :global(.thumb) {
+    transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
   .shot,
-  .phones img {
+  .phones a {
+    display: block;
+    overflow: hidden;
+    cursor: zoom-in;
     background: var(--surface);
     box-shadow: 0 0 0 1px rgb(18 32 58 / 0.07), 0 2px 4px rgb(18 32 58 / 0.05), 0 18px 40px -14px rgb(18 32 58 / 0.24);
   }
-  :global([data-theme="dark"]) :is(.shot, .phones img) {
+  :global([data-theme="dark"]) :is(.shot, .phones a) {
     box-shadow: 0 0 0 1px rgb(200 218 255 / 0.16);
   }
   .shot {
@@ -202,7 +228,7 @@ for (const img of phones.length ? [] : images) {
     gap: clamp(12px, 2vw, 24px);
     margin-top: var(--s6);
   }
-  .phones img {
+  .phones a {
     border-radius: clamp(10px, 1.6vw, 20px);
   }
   .flow-frame {
