@@ -1,15 +1,14 @@
 ---
-// The opening: a scroll-driven flight through five pictures (src/scene/flight.ts).
-// Each caption is a stop, and pins mark the tools on the picture. Without JavaScript,
-// WebGL or motion, the captions are ordinary sections, each over its own picture.
+// The opening: a scroll-driven flight through a small 3D world (src/scene/flight.ts).
+// Each caption is a stop, and pins mark the tools in the world. Without JavaScript,
+// WebGL or motion, the captions are ordinary sections, each over a picture of its stop.
 import { brandMark } from "../data/icons";
 import { site, toolbox } from "../data/site";
 import { slugify, toolUses } from "../data/uses";
+import { MARKS } from "../scene/world";
 import DataFlow from "./DataFlow.astro";
 import Platform from "./Platform.astro";
 
-// Position in the picture, 0 to 1. The second pair is for the light one, where it differs.
-type Pin = [name: string, x: number, y: number, dayX?: number, dayY?: number];
 interface Stop {
   photo: string;
   nav: string;
@@ -18,7 +17,8 @@ interface Stop {
   /** A closing sentence, left out on short phones. */
   extra?: string;
   link?: { href: string; label: string };
-  pins?: Pin[];
+  /** Tools with a place in the world: MARKS in src/scene/world.ts. */
+  pins?: string[];
   Board?: typeof DataFlow;
 }
 const stops: Stop[] = [
@@ -28,7 +28,7 @@ const stops: Stop[] = [
     title: "Shipped in containers",
     text: "GitHub Actions builds each service into a Docker image. Helm rolls it out to Kubernetes on DigitalOcean, and Cloudflare serves the media.",
     link: { href: "/work/skilldeck", label: "How I deploy SkillDeck" },
-    pins: [["Docker", 0.735, 0.405, 0.783, 0.42], ["GitHub Actions", 0.825, 0.212, 0.85, 0.262], ["Kubernetes", 0.56, 0.8], ["Helm", 0.675, 0.79], ["DigitalOcean", 0.76, 0.78], ["Cloudflare", 0.852, 0.745]],
+    pins: ["Docker", "GitHub Actions", "Kubernetes", "Helm", "DigitalOcean", "Cloudflare"],
   },
   {
     photo: "data",
@@ -66,8 +66,7 @@ const drift = Array.from({ length: 22 }, (_, i) => {
   return `left:${(x * 100).toFixed(1)}%;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;opacity:${(0.75 - far * 0.45).toFixed(2)};animation-duration:${(24 - far * 11).toFixed(1)}s;animation-delay:${(-late * 24).toFixed(1)}s`;
 });
 
-const pinned = stops.flatMap((s) => s.pins ?? []).map(([name]) => name);
-if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.astro names something with no entry in uses.ts");
+if (stops.flatMap((s) => s.pins ?? []).some((name) => !toolUses[name] || !MARKS[name])) throw new Error("A pin in Journey.astro needs an entry in uses.ts and in MARKS, world.ts");
 ---
 
 <section class="journey" aria-label="Introduction">
@@ -99,10 +98,10 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
           <noscript><img class="still" src={plainPhoto(s.photo)} alt="" loading="lazy" /></noscript>
           {s.pins && (
             <ul class="pins" aria-label={`${s.nav} tools`}>
-              {s.pins.map(([name, x, y, dayX = x, dayY = y]) => {
+              {s.pins.map((name) => {
                 const mark = brandMark(name);
                 return (
-                <li data-night={`${x} ${y}`} data-day={`${dayX} ${dayY}`}>
+                <li data-mark={name}>
                   <button type="button" data-go={slugify(name)}>
                     {mark && (
                       <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" style={mark.style}>
@@ -179,18 +178,17 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     else flight.halt();
   }
 
-  /* pins follow their place in the photo */
+  /* pins follow their place in the world */
   const pins = [...document.querySelectorAll<HTMLElement>(".pins li")].map((el) => ({
     el,
     shot: Number(el.closest<HTMLElement>("[data-caption]")!.dataset.caption),
-    night: el.dataset.night!.split(" ").map(Number) as [number, number],
-    day: el.dataset.day!.split(" ").map(Number) as [number, number],
+    mark: el.dataset.mark!,
     width: 0,
   }));
   function placePins(flight: Flight) {
     for (const p of pins) {
       if (Math.abs(state.stop - p.shot) > 0.5) continue;
-      const [x, y] = flight.project(p.shot, isDay() ? p.day : p.night);
+      const [x, y] = flight.project(p.mark);
       p.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       // Screens differ in shape: leave out pins that would meet the text, the header or the edges.
       p.width ||= (p.el.firstElementChild as HTMLElement).offsetWidth;
@@ -340,7 +338,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
       width = innerWidth;
       flight!.resize();
     }).observe(canvas);
-    addEventListener("themechange", (e) => (e as CustomEvent<Promise<void>[]>).detail.push(flight!.setDay(isDay())));
+    addEventListener("themechange", () => flight!.setDay(isDay()));
     addEventListener("snowchange", () => flight!.setSnow(root.dataset.snow !== "off"));
     new IntersectionObserver(([e]) => {
       onScreen = e.isIntersecting;
@@ -434,6 +432,7 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
   :global([data-theme="dark"]) .journey {
     --ink: #f4f7ff;
     --muted: #a9b9dc;
+    --accent: #ffb066;
     --dusk: 5 10 26;
     --veil: 0.8;
     --glass: rgb(20 32 66 / 0.62);
@@ -548,10 +547,20 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     background: linear-gradient(90deg, rgb(var(--dusk) / 0.92), rgb(var(--dusk) / 0.8) 30%, transparent 60%);
     pointer-events: none;
   }
-  /* Dark text needs the haze to reach further over the dark editor than light text needs shade. */
+  /* The town at night is full of lit windows, so the heading needs a deeper shade. */
+  @media (min-width: 961px) {
+    :global([data-theme="dark"]) .hero::before {
+      background: linear-gradient(90deg, rgb(var(--dusk) / 0.84), rgb(var(--dusk) / 0.66) 36%, transparent 62%),
+        linear-gradient(0deg, rgb(var(--dusk) / 0.5), transparent 45%);
+    }
+  }
+  /* Haze as wide as the text, thinning out slowly so that no edge shows. */
   @media (min-width: 961px) {
     :global([data-theme="light"]) .caption::before {
-      background: linear-gradient(90deg, rgb(var(--dusk) / 0.96), rgb(var(--dusk) / 0.92) 34%, transparent 47%);
+      background: linear-gradient(90deg, rgb(var(--dusk) / 0.95), rgb(var(--dusk) / 0.9) 32%, rgb(var(--dusk) / 0.66) 43%, rgb(var(--dusk) / 0.24) 54%, transparent 66%);
+    }
+    :global([data-theme="dark"]) .caption:not(.hero)::before {
+      background: linear-gradient(90deg, rgb(var(--dusk) / 0.92), rgb(var(--dusk) / 0.86) 32%, rgb(var(--dusk) / 0.6) 43%, rgb(var(--dusk) / 0.2) 55%, transparent 66%);
     }
     :global([data-theme="light"]) .hero::before {
       background: linear-gradient(90deg, rgb(var(--dusk) / 0.9) 38%, transparent 56%);
@@ -595,7 +604,8 @@ if (pinned.some((name) => !toolUses[name])) throw new Error("A pin in Journey.as
     margin-top: var(--s5);
     max-width: 26rem;
     font-size: 1.125rem;
-    line-height: 1.55;
+    font-weight: 450;
+    line-height: 1.6;
   }
   .more {
     display: inline-block;

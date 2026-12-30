@@ -48,8 +48,10 @@ src/
     icons.ts                       brand icons
     seo.ts                         page titles, descriptions and structured data
   scene/
-    flight.ts                      the opening flight: five pictures, soft snow, transitions (WebGL2)
-    editor-screen.ts               the code on the desk monitor
+    flight.ts                      the opening flight: renderer, camera, loop (WebGL2)
+    world.ts                       the 3D world: objects, camera path, lamps, places for pins
+    shaders.ts                     light, materials, shadows, depth of field, snow
+    editor-screen.ts               the code on the monitor and the big screen
   layouts/Base.astro               page shell, header, footer, theme and snow buttons
   components/
     Journey.astro                  the opening flight: scroll timeline, captions, tool pins
@@ -84,8 +86,7 @@ Colours, type, spacing and components are documented in [DESIGN.md](DESIGN.md) a
 
 ## Picture credits
 
-The desk photo in the dark theme is from [Unsplash](https://unsplash.com/photos/OVbeSXRk_9E) and
-[free to use](https://unsplash.com/license) (screen replaced).
+The opening flight is drawn by this site's own code and uses no pictures.
 The B-Hero map is © OpenStreetMap contributors, © OpenMapTiles, OpenFreeMap. The photos inside the Private Storage screens are from Unsplash, through picsum.photos.
 
 The editor pictures are VS Code showing [Private Storage](https://github.com/imShuheb/private-cloud).

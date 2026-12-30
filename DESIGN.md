@@ -1,9 +1,9 @@
 # DESIGN.md — Portfolio v4
 
 Direction: **one camera move down through the stack**. The home page opens on
-pictures of the real work joined into a single flight: code in VS Code, the pipeline
-that ships it (delivery), a live diagram of a request (data), SkillDeck in five layers
-and a developer's desk (code). The camera then enters the monitor, which becomes a
+a small 3D world crossed in a single flight: a town of server racks (production), a
+container yard (delivery), storage tanks behind a live diagram of a request (data), a plaza
+under SkillDeck in five layers, and a developer's desk (code). The camera then enters the monitor, which becomes a
 working editor for browsing the projects. The rest of the site is calm and
 typographic. The flight is the one bold thing; everything around it stays quiet.
 No fake telemetry, no skill bars.
@@ -31,7 +31,7 @@ One accent only. Ink, muted and accent pass 4.5:1 on `--bg`, `--surface` and
 `--tint` in both themes.
 
 The flight, picture headers and footer follow the theme too: night in the dark theme, a
-winter morning in the light one. Each large picture exists twice, `name.webp` and
+winter morning in the light one. Each large still picture exists twice, `name.webp` and
 `name-light.webp`. Behind text lies a shade by night and a haze by day (`--dusk`). In
 light pictures the editor stays clear of the text, because haze over it looks grey.
 `--flake` colours the snow on light pages.
@@ -86,23 +86,24 @@ theme.
 `src/scene/flight.ts` draws it with WebGL2 and no library. `Journey.astro` holds the
 scroll timeline, the captions and the pins.
 
-- Pictures are not frozen: code is
-  typed on the desk monitor.
-- Between stops the camera pushes into one picture and arrives in the next. Snow
-  falls in front and parts around the pointer.
+- It is one place, crossed without a cut. `world.ts` builds it from code, `shaders.ts`
+  lights it. [HOW-IT-WORKS](docs/HOW-IT-WORKS.md) explains each step.
+- Every object stands for a part of the work: racks for servers, containers for Docker,
+  tanks for databases. Nothing is there only as scenery except the snow, the firs and the hills.
+- The accent amber lights windows and lamps; blue is the only other common light.
+- Snow falls through the world and parts around the pointer.
 - The two diagrams run on real choices, not decoration. `DataFlow.astro` sends a read or a
   write through the stores and logs each command; `Platform.astro` passes one tenant's
   request down the layers. Each plays once on arrival, then waits for the visitor.
-- Pins mark places in a photo (`pins`, from 0 to 1 across and down). A tool pin opens
+- Pins mark places in the world (`MARKS`). A tool pin opens
   that tool in the editor. Pins that would meet the text, header or edges are left out.
 - The page opens on a still picture with light CSS snow. The flight starts on the
   visitor's first touch, scroll, mouse move or key press.
 - It lowers its own resolution on slow machines, draws less on phones while the camera
   rests, and stops when it is off screen or covered. Without a graphics chip the
   captions become normal sections.
-- To swap a picture, replace both sizes of both themes in `public/photos/` and check its
-  framing in `SHOTS`, its pins, and for the desk the corners in `MONITOR`. The light desk
-  has its own framing and corners: `DAY_DESK` and `DAY_MONITOR`.
+- After a change to the world, run `npm run pictures hero delivery data platform desk` and
+  the same names with `-light`, so the still pictures match it.
 
 ## The editor
 
@@ -162,8 +163,8 @@ project covers also lean gently with the pointer.
 ## Imagery and icons
 
 Every large picture shows technology: a real screenshot of an editor with real code, tool
-logos, or a desk with hardware. Never show private code, passwords or personal
-details in a screenshot. No scenery, illustrations or low-poly 3D. Projects show real
+logos, or the 3D world of the flight, where each object stands for a part of the stack. Never show private code, passwords or personal
+details in a screenshot. No illustrations. Projects show real
 product screens with made-up data, set in one frame style: night blue, a glow in the
 project's colour, plain window or phone frames. A project whose screens can't be shown
 gets a 3D diagram of its parts in the same style, never an invented dashboard. No emoji. Interface icons are 1.6px line drawings, inlined as

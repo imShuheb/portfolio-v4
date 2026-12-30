@@ -11,18 +11,18 @@ For colours, type and spacing see [DESIGN.md](../DESIGN.md). For titles, sitemap
 | TypeScript | Content, scripts, the flight | Mistakes in the content stop the build |
 | Plain CSS | All styling | Variables in `src/styles/global.css`, and each component keeps its own styles. No CSS framework |
 | [GSAP](https://gsap.com) with ScrollTrigger | Scroll timeline and the two diagrams | Ties one long timeline to the scroll position |
-| WebGL2, no library | The opening flight and its snow | A 3D library would be many times larger than the 5 KB this takes |
+| WebGL2, no library | The opening flight and its snow | A 3D library would be several times larger than the 23 KB this takes |
 | Canvas 2D | Snow on other pages, footer snow, the code on the desk monitor | Enough for a few dozen flakes |
 | [Simple Icons](https://simpleicons.org) | Tool logos | Copied into the HTML at build time, so there is nothing to download |
 | [Fontsource](https://fontsource.org) | Funnel Display, Geist, Geist Mono | Fonts come from this site, not from Google |
 | [sharp](https://sharp.pixelplumbing.com) | Share pictures and image files | Runs at build time only |
 | Vercel | Hosting | A push to `main` goes live |
 
-The scripts of the home page are about 57 KB compressed. Only about 8 KB run when the page opens. GSAP (44 KB) and the flight (5 KB) are fetched afterwards.
+The scripts of the home page are about 75 KB compressed. Only about 8 KB run when the page opens. GSAP (44 KB) and the flight (23 KB) are fetched afterwards.
 
 ## The home page, step by step
 
-`src/components/Journey.astro` holds the text and the scroll timeline. `src/scene/flight.ts` draws the pictures.
+`src/components/Journey.astro` holds the text and the scroll timeline. `src/scene/flight.ts` draws the world.
 
 The section is seven and a half screens tall (`height: 760vh`, 680vh on small screens), and inside it one screen stays in place (`position: sticky`). As you scroll,
 GSAP moves a single number, `state.stop`, from 0 to 5. Everything else follows that number.
@@ -34,31 +34,57 @@ GSAP moves a single number, `state.stop`, from 0 to 5. Everything else follows t
 3. The first touch, scroll, mouse move or key press calls `begin()`. It sets up the scroll timeline, then the flight, which takes over from the poster and the CSS snow. A page opened part-way down, or with a `#` link, begins at once.
 4. If there is no graphics chip to draw with, the flight is refused and the page changes to its normal sections.
 
-| Stop | Picture | On top of it |
+| Stop | Place | On top of it |
 |---|---|---|
-| 0 | `hero`, an editor | The heading |
-| 1 | `delivery`, a Dockerfile and a pipeline | Tool pins |
-| 2 | `data`, a dotted board | The live request diagram |
-| 3 | `platform`, a lit floor | SkillDeck in five layers |
-| 4 | `desk`, a developer's desk | Text only |
+| 0 | A snowy town of server racks, under a big screen with code | The heading |
+| 1 | A container yard with a working crane | Tool pins |
+| 2 | Storage tanks shaped like the database symbol | The live request diagram |
+| 3 | A plaza of tiles that moves like water | SkillDeck in five layers |
+| 4 | Through a window, to a developer's desk | Text only |
 | 5 | Inside the desk monitor | The working editor |
 
 The timeline holds at each stop, then travels to the next. `scrub: 0.9` lets the picture catch up with the scroll over
 0.9 seconds, which is what makes it feel smooth. If scrolling ends between two stops, `settle()` finishes the trip in the
 direction the visitor was going. Browsers without the `scrollend` event leave the camera where it is.
 
+### The world
+
+`src/scene/world.ts` builds everything from numbers: no model files, no image files.
+
+- **Procedural geometry.** There are two shapes, a rounded box and a round body. The shader stretches them but keeps their rounded edges the same size (`roundedBox`, `roundBody`). A taper turns a cylinder into a fir, a lampshade or a mountain.
+- **GPU instancing.** Each object is 20 numbers: place, size, rotation, colour and material. About 9,000 of them are drawn in a few dozen calls. Random numbers start from a fixed seed, so the town is the same at every visit.
+- **Moving parts** (`rigs`): the crane, its container and five trucks. The plaza tiles move in the shader.
+
+### The light
+
+`src/scene/shaders.ts` holds every program that runs on the graphics card, in the order `draw()` in `flight.ts` uses them.
+
+| Step | What it does |
+|---|---|
+| Noise | One 512px texture of clouds, grain, streaks and cracks, drawn once at the start. Every material reads it |
+| Shadow maps | One for the sun or moon, which follows the camera, and one for the desk lamp |
+| World | PBR materials: Cook-Torrance light with GGX reflections, and the sky mirrored in metal. Snow, corrugated steel, rust, brick, wood grain and brushed plates are worked out for each pixel |
+| Emissive | Windows, lamps, screens and the rings on the tanks shine brighter than white |
+| Corners | Darkens gaps and corners by comparing distances |
+| Depth of field | Blurs by distance from the focus, with round spots of light |
+| Bloom | Bright light spreads: five smaller copies, added back together |
+| Film | Turns the light into screen colours, with a little grain |
+
+Street lamps need no list: each pixel works out where the lamp of its own block stands (`GRID`, `LAMP`).
+
+Details too fine for a pixel fade into an even tone, and nothing on the buildings blinks. Otherwise the town would flicker as the camera moves.
+
 ### The camera
 
-- **Moving between pictures.** The camera zooms up to 3.4 times into a point of one picture (`into` in `SHOTS`) while the next fades in between 40% and 66% of the way.
-- **Speed blur.** During the move the shader reads each picture six times along the line to the centre and averages them. A little random noise hides the steps.
-- **Depth.** The lower part of a picture moves more with the pointer than the upper part, because it is nearer.
-- **Entering the monitor.** The four corners of the view travel to the four corners of the screen in the photo (`MONITOR`). A 3x3 matrix (`squareToQuad`) turns any four corners into the right perspective.
-- **The code on the monitor** is typed live on a hidden canvas (`src/scene/editor-screen.ts`) and placed on the screen in the photo. Its colours match the real editor, so arriving there looks seamless.
+- **One curve through all stops** (`KEYS` in `world.ts`). Each key holds a place, a point to look at, the angle, the focus and the area with shadows.
+- **Phones** keep a part of the wide picture, chosen by `crop`, which matches `object-position` of the still picture.
+- **Entering the monitor.** The last key is worked out from the shape of the visitor's screen, so the monitor fills it. On the way in the film colours fade out, so the screen has exactly the editor's colours.
+- **The code on the monitor** and on the big screen over the town is typed on a hidden canvas (`src/scene/editor-screen.ts`).
 
 ### The pins
 
-Each pin has a place in the photo, from 0 to 1 across and down. `flight.project()` turns that into a place on the screen for every
-frame, so the pins stay on the picture as the camera moves. Pins that would cover the text or touch an edge are hidden.
+Each pin has a place in the world (`MARKS` in `world.ts`), and may ride on a moving part: Docker hangs from the crane. `flight.project()` turns that into a place on the screen for every
+frame, so the pins stay in place as the camera moves. Pins that would cover the text or touch an edge are hidden.
 A click opens that tool in the editor.
 
 ## The snow
@@ -68,13 +94,13 @@ There are four kinds. All stop with the snowflake button, and none falls when th
 | Where | File | Flakes (phone) | How |
 |---|---|---|---|
 | Home page, before the flight | `src/components/Journey.astro` | 22 | CSS only (`@keyframes fall`). Fades out when the flight is ready |
-| Home page, in the flight | `src/scene/flight.ts` | 260 (120) | Points drawn by the graphics card. Each has a depth: sharp at one distance, larger, softer and fainter nearer and further away |
+| Home page, in the flight | `src/scene/flight.ts` | 1500 (500) | Points in the world itself, drawn by the graphics card. They pass behind buildings, stay out of the room, and are sharp only where the camera focuses |
 | Other pages | `src/layouts/Base.astro` | 30 (14) | One soft flake drawn once, then stamped at different sizes behind the content |
 | Footer | `src/components/Footer.astro` | up to 55 | Falls and settles on the letters of the name |
 
 One slow wind moves all flakes on a page together, each also sways by itself, and the pointer pushes them aside.
 
-**To change the amount**, edit `flakes` in the file above, or `length: 22` in `Journey.astro`. For size, edit `mix(.018, .038, …)` in `flight.ts`, `size` in `Base.astro` or `r` in `Footer.astro`.
+**To change the amount**, edit `flakes` in the file above, or `length: 22` in `Journey.astro`. For size, edit `mix(.028, .062, …)` in `shaders.ts`, `size` in `Base.astro` or `r` in `Footer.astro`.
 
 ### How snow settles on the name
 
@@ -98,7 +124,7 @@ One slow wind moves all flakes on a page together, each also sways by itself, an
 | Request through SkillDeck | `src/pages/work/skilldeck.astro` | The `requests` list names the parts each one uses. A name that is not in a layer stops the build |
 | Leaning pictures | `PhotoHead.astro`, `projects/[slug].astro` | The pointer sets a transform and a CSS transition smooths it |
 | Line beside the jobs | `src/pages/index.astro` | CSS scroll timeline (`animation-timeline: view()`), no script |
-| Theme change | `src/layouts/Base.astro`, `global.css` | A view transition: the new theme spreads from the button in a circle. It first waits (0.9 seconds at most) for the pictures of the new theme: `showPhoto()` for images, `setDay()` for the flight |
+| Theme change | `src/layouts/Base.astro`, `global.css` | A view transition: the new theme spreads from the button in a circle. It first waits (0.9 seconds at most) for the pictures of the new theme (`showPhoto()`). The flight changes at once (`setDay()`) |
 | Header on inner pages | `src/layouts/Base.astro` | Slides away on the way down, returns on the way up |
 | Page changes | `src/styles/global.css` | CSS view transitions. A project's picture grows from the list into its page, because both share the name `project-<slug>` |
 
@@ -108,9 +134,11 @@ Browsers without scroll timelines or view transitions show the same content with
 
 - The heading is ordinary HTML over an ordinary image, so it shows before any script runs. The flight waits for the visitor's first move.
 - Styles travel inside each page (`inlineStylesheets` in `astro.config.mjs`), so the first paint needs no second request.
-- The flight fetches only the picture on screen and its neighbours (`fetchNear`), and decodes them away from the main thread.
+- The flight downloads no pictures or models. Its world is built in a few milliseconds from code.
+- Distances are drawn first and light second, so hidden surfaces are never lit. Groups of objects out of view are skipped.
 - Shaders compile in the background where the browser allows it, so the page still answers while they do.
-- If drawing takes longer than 22 ms a frame, the flight lowers its own resolution, step by step.
+- If drawing takes longer than 22 ms a frame, the flight lowers its own resolution, step by step. When the camera rests it sharpens again, as far as the machine can keep up.
+- On phones the world has fewer tiles and flakes and smaller shadow maps.
 - On phones it draws about half the frames while the camera rests, which saves battery.
 - The footer reads its letters only when it is within 700px of the screen.
 - Drawing stops when it is off screen, behind the editor or in a hidden tab.
@@ -135,12 +163,10 @@ the two can't overlap on any screen height. The rules are at the end of `Journey
 |---|---|---|
 | Project covers | A small web page with the app's screens in window or phone frames, photographed by Chrome | `scripts/pictures/covers.mjs` |
 | ApiPulse and Counselling Platform covers | The same, with a tilted diagram of the real parts, because their screens are private | `scripts/pictures/covers.mjs` |
-| `hero`, `delivery`, `code` | Real VS Code windows showing Private Storage, tilted with CSS 3D | `scripts/pictures/scenes.html` |
+| `hero`, `delivery`, `data`, `platform`, `desk` | The five stops of the flight, drawn by the flight itself. Shown before it starts, and where it cannot run | `stop()` in `scripts/pictures/make.mjs` |
+| `code` | Real VS Code windows showing Private Storage, tilted with CSS 3D | `scripts/pictures/scenes.html` |
 | `stack` | A wall of tool logos in CSS 3D | `scripts/pictures/make.mjs` |
-| `data`, `platform` | Backgrounds drawn in SVG | `scripts/pictures/make.mjs` |
-| `desk` | A photo from Unsplash. The code on its monitor is added live | Credit in the README |
-| `desk-light` | A daylight desk rendered by a small path tracer. Takes about five minutes | `scripts/pictures/desk.html` |
-| The other `-light` pictures | The same scenes on a light background, for the light theme | the same files |
+| The `-light` pictures | The same by day, for the light theme | the same files |
 | Project screens | Real screens of each app, filled with made-up data | `public/shots/<slug>/` |
 
 Every picture is saved as WebP in two widths, and the browser picks one.

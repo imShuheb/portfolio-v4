@@ -191,8 +191,8 @@ const edges = {
     width: 100%;
     height: 100%;
     fill: none;
-    stroke: var(--wire);
-    stroke-width: 1.5;
+    stroke: color-mix(in srgb, var(--code) 80%, transparent);
+    stroke-width: 2;
   }
   .map > svg path {
     transition: stroke 200ms;
@@ -288,7 +288,7 @@ const edges = {
     margin: 14px 0 0;
     padding: 0;
     list-style: none;
-    font: 400 0.8125rem/1.72rem var(--mono);
+    font: 450 0.875rem/1.72rem var(--mono);
   }
   ol :global(li) {
     display: flex;
@@ -296,9 +296,9 @@ const edges = {
     white-space: nowrap;
   }
   ol :global(b) {
-    flex: 0 0 4.9rem;
+    flex: 0 0 5.3rem;
     color: var(--code);
-    font-weight: 500;
+    font-weight: 600;
   }
   ol :global(code) {
     overflow: hidden;
