@@ -93,7 +93,7 @@ export const projects: Project[] = [
       { src: "/shots/docket/upload.webp", alt: "The preview of an uploaded plan with its tasks, dates and linked names, beside instructions for writing one" },
       { src: "/shots/docket/week-dark.webp", alt: "The week in the dark theme, with tasks from four plans in different colours under each day" },
     ],
-    links: [{ label: "Try the demo", href: "https://demo.docket.imshuheb.in" }],
+    links: [{ label: "Try the demo", href: "https://docket.imshuheb.in/demo" }],
     note: "The demo needs no account and starts over when you reload. The real app is by invitation, and its code is private.",
   },
   {
