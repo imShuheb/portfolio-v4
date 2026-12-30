@@ -49,6 +49,11 @@ const projectPages: Record<string, Entry> = {
     description:
       "ApiPulse tracks requests, errors and latency for Express and Fastify apps. How I built its SDK, RabbitMQ pipeline, OpenSearch storage and dashboard.",
   },
+  docket: {
+    title: "Docket: Markdown Plans to Daily Tasks",
+    description:
+      "Docket turns a Markdown or JSON plan into tasks, a calendar and reminders. How I built it with Next.js, Firebase and a sandboxed Python code runner.",
+  },
   "private-storage": {
     title: "Private Storage: Self-Hosted S3 Explorer",
     description:

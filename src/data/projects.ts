@@ -59,6 +59,43 @@ export const projects: Project[] = [
     note: "The repository is private. I'm happy to walk through it on a call.",
   },
   {
+    slug: "docket",
+    title: "Docket",
+    tagline: "A personal tracker that turns a Markdown plan into a calendar, a board and daily reminders.",
+    year: "2026",
+    kind: "Product",
+    tier: "featured",
+    stack: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Firebase", "Pyodide", "Zod", "Playwright"],
+    cover: "Docket on a computer, listing what is due today and this week, beside the week on a phone",
+    problem:
+      "Study plans and to-do lists often start as a text file or an answer from an AI chat. From there the plan sits in one app, the reminders in another, and the notes and code somewhere else. Copying it all into a task manager by hand takes longer than starting the work.",
+    solution:
+      "Docket reads the document itself. Paste or upload a Markdown or JSON file and every task arrives with its date, time, length, links and code. Several plans live side by side and come together in one Today list, calendar and search. It has separate layouts for the phone and the computer, and installs on a phone like an app.",
+    highlights: [
+      "Shows everything it found in a document before saving. A newer version of the same file updates the plan and keeps what was already ticked.",
+      "Week, month and board views across all plans, with repeating tasks and a focus timer.",
+      "Coding practice inside a task: the question loads from its LeetCode link, next to an editor that runs Python and JavaScript in the browser.",
+      "Plans the next try of a problem after 1, 3, 7 or 30 days, depending on how the last one went.",
+      "Names in double brackets collect every task about one person, company or topic.",
+      "Phone notifications and an optional morning email with what is due.",
+    ],
+    built: [
+      { part: "App", detail: "Next.js App Router with React, TypeScript and Tailwind CSS. The phone and computer screens are separate and share the same data and rules." },
+      { part: "Document reader", detail: "Pure TypeScript functions that read Markdown and JSON, and merge a newer version of a file with the progress made in the app." },
+      { part: "Data", detail: "Google sign-in with Firebase, and Firestore with security rules that let each account reach only its own records." },
+      { part: "Code runner", detail: "Python (Pyodide) and JavaScript run in a sandboxed iframe with no network access and a 10-second limit." },
+      { part: "Reminders", detail: "One scheduled job a day sends push notifications and email. The whole app is designed to stay within free hosting plans." },
+      { part: "Tests", detail: "Vitest for the logic and the database rules, Playwright for the screens on phone and computer sizes." },
+    ],
+    images: [
+      { src: "/shots/docket/practice.webp", alt: "A practice task with the question on the left, a Python solution on the right and its printed result below" },
+      { src: "/shots/docket/phone-today.webp", alt: "Docket on a phone, listing four things for today and what is due in the next seven days", tall: true },
+      { src: "/shots/docket/upload.webp", alt: "The preview of an uploaded plan with its tasks, dates and linked names, beside instructions for writing one" },
+      { src: "/shots/docket/week-dark.webp", alt: "The week in the dark theme, with tasks from four plans in different colours under each day" },
+    ],
+    note: "A private app: only approved accounts can sign in, and the code is not public. I'm happy to show it on a call.",
+  },
+  {
     slug: "private-storage",
     title: "Private Storage",
     tagline: "A self-hosted, drive-style explorer for any S3-compatible storage.",

@@ -1,6 +1,9 @@
 // What is on each project cover: screens (windows or phones) or a diagram, and the two background colours.
 const at = (x, y, w) => `left:${x}px;top:${y}px;width:${w}px`;
 export const covers = {
+  docket: { glow: "#2447d8", deep: "#0f5f58", layers: [
+    { win: "sources/docket-today.webp", at: at(80, 84, 1130) },
+    { phone: "sources/docket-phone-week.webp", at: at(1130, 130, 306) }] },
   "private-storage": { glow: "#2166d6", deep: "#175a74", layers: [
     { win: "shots/private-storage/storage-insights.webp", at: at(470, 40, 960) },
     { win: "sources/private-storage-drive-grid.webp", at: at(80, 150, 1080) }] },
